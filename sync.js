@@ -21,6 +21,46 @@ const DEMO_KEY = "ishop_bodega_demo_v1";   // misma llave que usa bodega.js (Dem
 const PROX_KEY = "ishop_bodega_prox_v1";   // misma llave que usa bodega.js (Próximamente)
 const NV_KEY = "ishop_bodega_nv_v1";       // misma llave que usa bodega.js (Apartados / DOA / no vendibles)
 
+/* ---- Aviso en pantalla de si el cambio de existencias SÍ se subió o no ---- */
+function ishopToast(ok, txt) {
+  try {
+    let t = document.getElementById("ishopSyncToast");
+    if (!t) {
+      t = document.createElement("div"); t.id = "ishopSyncToast";
+      t.style.cssText = "position:fixed;left:12px;right:12px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:99999;padding:13px 16px;border-radius:14px;font:600 15px/1.35 -apple-system,system-ui,sans-serif;color:#fff;text-align:center;box-shadow:0 8px 28px rgba(0,0,0,.45);transition:opacity .25s;pointer-events:none";
+      document.body.appendChild(t);
+    }
+    t.style.background = ok ? "#248a3d" : "#c93400"; t.textContent = txt; t.style.opacity = "1";
+    clearTimeout(ishopToast.t); ishopToast.t = setTimeout(() => { t.style.opacity = "0"; }, ok ? 3500 : 7000);
+  } catch (_) {}
+}
+window.ishopSyncToast = ishopToast;
+
+/* ---- Cola de cambios pendientes (se guarda en el teléfono hasta que Firebase los confirme) ---- */
+const PEND_KEY = "ishop_sync_pend_v1";   // { stock: {upc: delta}, fecha, hist: [entradas de historial] }
+const pendLeer = () => { try { const p = JSON.parse(localStorage.getItem(PEND_KEY)); if (p && typeof p === "object") return { stock: p.stock || {}, fecha: p.fecha || "", hist: Array.isArray(p.hist) ? p.hist : [] }; } catch (_) {} return { stock: {}, fecha: "", hist: [] }; };
+const pendGuardar = (p) => { try { if (!Object.keys(p.stock).length && !p.hist.length) localStorage.removeItem(PEND_KEY); else localStorage.setItem(PEND_KEY, JSON.stringify(p)); } catch (_) {} };
+const pendAgregar = (delta, fecha, hist) => {
+  const p = pendLeer();
+  Object.keys(delta || {}).forEach(k => { const v = (p.stock[k] || 0) + delta[k]; if (v) p.stock[k] = v; else delete p.stock[k]; });
+  if (fecha) p.fecha = fecha;
+  (hist || []).forEach(h => { if (!p.hist.some(x => x.ts === h.ts)) p.hist.push(h); else p.hist = p.hist.map(x => x.ts === h.ts ? h : x); });
+  pendGuardar(p);
+};
+window.ishopSyncPendientes = () => { const p = pendLeer(); return Object.keys(p.stock).length + p.hist.length; };
+
+/* Disponible desde el primer momento: si Firebase aún no cargó (o no hay internet), el cambio queda en cola y se sube solo después. */
+window.ishopSyncPush = function (prev, d) {
+  if (pausaLeer() > 0) { ishopToast(false, "Modo pruebas: el cambio se guardó solo en este equipo."); return; }
+  const base = (prev && prev.stock) || {}, nuevo = d.stock || {}, delta = {};
+  new Set([...Object.keys(base), ...Object.keys(nuevo)]).forEach(k => { const x = (nuevo[k] || 0) - (base[k] || 0); if (x) delta[k] = x; });
+  const ph = (prev && prev.historial) || [], idsP = new Set(ph.map(h => h.ts));
+  const hNuevas = (d.historial || []).filter(h => !idsP.has(h.ts));
+  pendAgregar(delta, d.fecha || "", hNuevas);
+  ishopToast(false, "Sin conexión con Firebase: el cambio quedó guardado y se subirá solo cuando se conecte.");
+};
+const pausaLeer = () => { try { return +localStorage.getItem("ishop_sync_pausa") || 0; } catch (_) { return 0; } };
+
 (async function () {
   let F;   // funciones de firestore
   let db, invRef, histCol, remoto = null, listo = false;
@@ -69,6 +109,7 @@ const NV_KEY = "ishop_bodega_nv_v1";       // misma llave que usa bodega.js (Apa
     const igual = JSON.stringify(Object.keys(remoto).sort().map(k => [k, remoto[k]])) === JSON.stringify(Object.keys(l.stock).sort().map(k => [k, l.stock[k]]));
     if (!igual || (d.fecha || "") !== (l.fecha || "")) { guardarLocal({ ...l, stock: { ...remoto }, fecha: d.fecha || l.fecha || "" }); aviso(); }
     listo = true; estado(snap.metadata.fromCache ? "sin conexión" : "en línea");
+    if (!snap.metadata.fromCache) vaciarPend();
   }, err => { console.warn(err); estado("sin sync"); });
 
   /* ---- Historial (ventas): NO se escucha todo el día. Se baja una sola vez cuando alguien abre "Ventas". ---- */
@@ -176,26 +217,58 @@ const NV_KEY = "ishop_bodega_nv_v1";       // misma llave que usa bodega.js (Apa
   window.ishopLimBorrar = function (id) { return F.deleteDoc(F.doc(db, "limpieza", id)); };
   try { window.dispatchEvent(new Event("ishop-lim-listo")); } catch (_) {}
 
-  /* ---- Subir cambios: bodegaSave(prev → d) ---- */
+  /* ---- Subir cambios: bodegaSave(prev → d) ----
+     Usa incrementos (+/-), así que no necesita esperar a que baje el inventario para ser correcto.
+     Si Firebase rechaza o no hay conexión, el cambio queda en cola (localStorage) y se reintenta solo. */
+  const MSG_OK = "✓ Subido: las existencias ya se ven en todos los dispositivos.";
+  const enviarInv = (payload, delta, fecha, hist) => {
+    let fin = false;
+    const t = setTimeout(() => { if (!fin) ishopToast(false, "Sin conexión estable: el cambio está guardado y se subirá solo al reconectar."); }, 6000);
+    return F.setDoc(invRef, payload, { merge: true })
+      .then(() => { fin = true; clearTimeout(t); ishopToast(true, MSG_OK); })
+      .catch(e => { fin = true; clearTimeout(t); console.warn(e); remoto = null; pendAgregar(delta, fecha, hist); ishopToast(false, "No se pudo subir (" + (e && (e.code || e.message) || "error") + "). Quedó guardado en este equipo y se reintentará."); });
+  };
+  async function vaciarPend() {
+    if (!F || pausaDesde()) return;
+    const p = pendLeer();
+    if (!Object.keys(p.stock).length && !p.hist.length) return;
+    pendGuardar({ stock: {}, fecha: "", hist: [] });   // se limpia primero; si falla, enviarInv lo vuelve a poner
+    const delta = {}; Object.keys(p.stock).forEach(k => { delta[k] = F.increment(p.stock[k]); });
+    try {
+      if (Object.keys(delta).length || p.fecha) {
+        await F.setDoc(invRef, { stock: delta, fecha: p.fecha || (leer().fecha || ""), ts: Date.now() }, { merge: true });
+      }
+      for (const h of p.hist) await F.setDoc(F.doc(histCol, String(h.ts)), h);
+      ishopToast(true, "✓ Se subieron los cambios que estaban pendientes.");
+    } catch (e) {
+      console.warn(e); pendAgregar(p.stock, p.fecha, p.hist);
+      ishopToast(false, "Todavía no se pudieron subir los cambios pendientes (" + (e && (e.code || e.message) || "error") + ").");
+    }
+  }
+  window.addEventListener("online", () => { if (listo) vaciarPend(); });
+  window.ishopSyncReintentar = vaciarPend;
+
   window.ishopSyncPush = function (prev, d) {
-    if (!F || !listo || pausaDesde()) return;     // modo pruebas: no se sube nada
+    if (pausaDesde()) { ishopToast(false, "Modo pruebas: el cambio se guardó solo en este equipo."); return; }
     const base = remoto || (prev && prev.stock) || {};
     const nuevo = d.stock || {};
-    const delta = {};
+    const dnum = {}, delta = {};
     new Set([...Object.keys(base), ...Object.keys(nuevo)]).forEach(k => {
       const x = (nuevo[k] || 0) - (base[k] || 0);
-      if (x) delta[k] = F.increment(x);              // suma/resta (no pisa lo que hizo otro al mismo tiempo)
+      if (x) { dnum[k] = x; delta[k] = F.increment(x); }   // suma/resta (no pisa lo que hizo otro al mismo tiempo)
     });
-    if (Object.keys(delta).length || (d.fecha || "") !== ((prev && prev.fecha) || "")) {
-      remoto = { ...nuevo };
-      F.setDoc(invRef, { stock: delta, fecha: d.fecha || "", ts: Date.now() }, { merge: true }).catch(e => console.warn(e));
-    }
     const ph = (prev && prev.historial) || [], nh = d.historial || [];
     const idsP = new Set(ph.map(h => h.ts)), idsN = new Set(nh.map(h => h.ts));
+    const hNuevas = nh.filter(h => !idsP.has(h.ts));
+    if (Object.keys(dnum).length || (d.fecha || "") !== ((prev && prev.fecha) || "")) {
+      remoto = { ...nuevo };
+      enviarInv({ stock: delta, fecha: d.fecha || "", ts: Date.now() }, dnum, d.fecha || "", []);
+    }
     nh.forEach(h => {
-      if (!idsP.has(h.ts)) F.setDoc(F.doc(histCol, String(h.ts)), h).catch(() => {});                 // entrada nueva
-      else { const o = ph.find(x => x.ts === h.ts); if (o && !o.deshecha && h.deshecha) F.setDoc(F.doc(histCol, String(h.ts)), h).catch(() => {}); }   // venta marcada como deshecha
+      if (!idsP.has(h.ts)) F.setDoc(F.doc(histCol, String(h.ts)), h).catch(() => { pendAgregar({}, "", [h]); });                 // entrada nueva
+      else { const o = ph.find(x => x.ts === h.ts); if (o && !o.deshecha && h.deshecha) F.setDoc(F.doc(histCol, String(h.ts)), h).catch(() => { pendAgregar({}, "", [h]); }); }   // venta marcada como deshecha
     });
     ph.forEach(h => { if (!idsN.has(h.ts)) F.deleteDoc(F.doc(histCol, String(h.ts))).catch(() => {}); });   // quitada (deshacer inmediato)
   };
+  vaciarPend();   // si quedó algo pendiente de una sesión anterior
 })();

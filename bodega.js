@@ -2251,6 +2251,7 @@ function bxEscCss3() {
     .bxv > :not(.bxv-top){ grid-column:2; }
     .bxv-photo, .bxv-editando .bxv-photo{ height:calc(100vh - 230px); height:calc(100dvh - 230px); }
   }
+  .bxv-re{ display:block; width:100%; margin-top:10px; border:1.5px solid var(--accent); border-radius:14px; padding:12px 8px; font:inherit; font-size:15px; font-weight:800; background:transparent; color:var(--accent); } .bxv-editando .bxv-re{ display:none; }
   .bxv-act{ position:sticky; bottom:0; z-index:20; display:flex; gap:8px; padding:10px 0 calc(10px + env(safe-area-inset-bottom,0px)); margin-top:10px; background:var(--bg,#f2f2f7); }
   .bxv-act button{ flex:1; border:0; border-radius:14px; padding:13px 8px; font:inherit; font-size:15px; font-weight:800; background:var(--bx-fill); color:var(--text); } .bxv-act button.pri{ flex:1.5; background:var(--accent); color:#fff; } .bxv-act button:disabled{ opacity:.4; }
   `;
@@ -2288,6 +2289,7 @@ function buildBodegaEscaneo(ts) {
       <div class="bxv-sum" id="bxvSum"></div><div id="bxeAv"></div>
       <div id="bxvList"></div>
       <details class="bxe-log" id="bxvLog"></details>
+      <button type="button" id="bxeRe" class="bxv-re">↻ Volver a subir este escaneo a Existencias</button>
       <div class="bxv-act"><button type="button" id="bxeRest">Restaurar</button><button type="button" id="bxeGc">Guardar cambios</button><button type="button" id="bxeGt" class="pri">Marcar revisado</button></div>`;
     const ph = $("#bxvPh");
     $("#bxvIn").style.width = ZOOMS[zoom] + "%";
@@ -2308,6 +2310,7 @@ function buildBodegaEscaneo(ts) {
       if (!confirm("¿Regresar todos los renglones a como los leyó el escaneo?")) return;
       w.forEach(r => { r.upc = r.orig.upc; r.qty = r.orig.qty; r.estado = r.orig.estado || ""; r.del = 0; if (!r.estado) delete r.estado; }); pintarLista();
     });
+    $("#bxeRe").addEventListener("click", reaplicar);
     $("#bxeGc").addEventListener("click", () => guardar(false));
     $("#bxeGt").addEventListener("click", () => guardar(true));
     pintarLista();
@@ -2400,6 +2403,19 @@ function buildBodegaEscaneo(ts) {
     if (base.foto || !base.hayFoto || typeof window.ishopEscaneoFoto !== "function") return;
     try { const f = await window.ishopEscaneoFoto(base.ts); if (f) { base.foto = f; await bxEscPon(base); const sc = sucio(); const keep = sc ? clon(w) : null; armar(); if (keep) { w = keep; pintarLista(); } } } catch (e) { const c = wrap.querySelector("#bxeCarga"); if (c) c.textContent = Date.now() - base.ts > 55 * 864e5 ? "La foto se borró automáticamente (tenía más de 60 días). Los datos del escaneo se conservan." : "No se pudo descargar la foto (revisa tu conexión)."; }
   };
+  /* Vuelve a poner en Existencias las cantidades de ESTE escaneo (solo los códigos que aparecen en él) y las sube a Firebase. */
+  function reaplicar() {
+    const ef = bxEscEfec(base.rows), st = bodegaLoad(), prev = { ...st.stock }, sig = { ...st.stock }, dif = [];
+    Object.keys(ef).forEach(c => { if ((prev[c] || 0) !== ef[c]) { dif.push(c); sig[c] = ef[c]; } });
+    if (!dif.length) { aviso("Las existencias ya coinciden con este escaneo. No hay nada que subir."); return; }
+    const cat = bodegaCatalogoTodo({ ...prev, ...sig });
+    const lista = dif.slice(0, 15).map(c => `• ${bodegaNombre(cat, c)}: ${prev[c] || 0} → ${ef[c]}`).join("\n") + (dif.length > 15 ? `\n…y ${dif.length - 15} más` : "");
+    const extra = sucio() ? "\n\n(Tienes cambios sin guardar en este escaneo; se usa la versión guardada.)" : "";
+    if (!confirm(`Este escaneo${base.fecha ? " (lista " + base.fecha + ")" : ""} difiere de las existencias actuales en ${dif.length} código${dif.length === 1 ? "" : "s"}:\n\n${lista}\n\nSe pondrán las cantidades del escaneo y se subirán a todos los dispositivos. Si hubo ventas después de este escaneo, se pisarán.${extra}\n\n¿Continuar?`)) return;
+    const hist = bodegaRegistrar(st, prev, sig, cat, "reaplicado", base.fecha);
+    bodegaSave({ ...st, stock: sig, historial: hist });
+    aviso(`Se reaplicaron ${dif.length} código${dif.length === 1 ? "" : "s"} a Existencias. Abajo en pantalla verás si Firebase confirmó la subida.`);
+  }
   async function guardar(revisado) {
     const eff0 = bxEscEfec(base.rows), eff1 = bxEscEfec(w), quien = bxQuien(), ahora = Date.now(), cat = bodegaCatalogoEscaneo(), log = [];
     w.forEach((r, i) => {
@@ -2450,7 +2466,7 @@ function buildBodegaHist() {
   bodegaEstilos();
   const wrap = document.createElement("div"); wrap.className = "bod-wrap bx bx-t-morado";
   const estado = bodegaLoad(), hist = estado.historial || [], cat = bodegaCatalogoTodo(estado.stock);
-  const ORIGEN = { foto: "Foto", texto: "Texto", manual: "Manual", venta: "Venta", deshacer: "Venta deshecha", baja: "Baja de inventario", correccion: "Corrección de escaneo" };
+  const ORIGEN = { foto: "Foto", texto: "Texto", manual: "Manual", venta: "Venta", deshacer: "Venta deshecha", baja: "Baja de inventario", correccion: "Corrección de escaneo", reaplicado: "Escaneo reaplicado" };
   wrap.innerHTML = `<div class="bx-card" style="margin-top:4px"><h3>Historial de reportes</h3><p class="bx-sub" style="margin:0">${hist.length ? "Todo lo que fue subiendo, bajando, agregándose o quitándose. Toca un reporte para ver el detalle." : "Todavía no hay reportes. Aparecerán aquí cuando apliques cambios."}</p></div>`;
   hist.forEach(h => {
     const r = bodegaResumen(h.items), d = r.ahora - r.antes;
