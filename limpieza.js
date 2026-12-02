@@ -14,6 +14,7 @@ const LIM_CC_MES = "2026-11";   // arreglo de UNA sola vez: Carlos C firma como 
 const limEsCC = () => { const t = limNorm((typeof ishopAjustes === "function" ? ishopAjustes().nombre : "") || "").split(" "); return t[0] === "carlos" && !!t[1] && t[1][0] === "c"; };
 const LIM_PRUEBA = false;   // (apagado) firmas inventadas solo para pruebas
 const LIM_NO_VEND = ["angel", "juan", "juan carlos", "fabian", "omar", "sahib", "daniel", "dani"];   // entran sin mesa de limpieza
+const LIM_ENTRA_EXTRA = ["sajib"];   // entran escribiendo su nombre (sin mesa ni firma). Solo entrar: NO pueden borrar registros
 const limNorm = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 const limMesActual = (d = new Date()) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
 const limMesSig = (m) => { const [y, mo] = m.split("-").map(Number); return mo === 12 ? (y + 1) + "-01" : y + "-" + String(mo + 1).padStart(2, "0"); };
@@ -141,7 +142,7 @@ async function limGate() {
   const nvIn = ov.querySelector(".lim-in"), nvErr = ov.querySelector(".lim-err");
   const entrarNV = () => {
     const n = limNorm(nvIn.value);
-    if (!LIM_NO_VEND.includes(n)) { nvErr.hidden = false; nvErr.textContent = n ? "Ese nombre no está autorizado. Si eres vendedor, elígete en la lista." : "Escribe tu nombre."; return; }
+    if (!LIM_NO_VEND.includes(n) && !LIM_ENTRA_EXTRA.includes(n)) { nvErr.hidden = false; nvErr.textContent = n ? "Ese nombre no está autorizado. Si eres vendedor, elígete en la lista." : "Escribe tu nombre."; return; }
     try { localStorage.setItem(limYoKey(mes), nvIn.value.trim()); } catch (_) {}
     ov.remove(); limGateAbierto = false;
   };
