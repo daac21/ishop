@@ -241,18 +241,22 @@
     notas.forEach(function (f, i) { campana(f, t0 + i * 0.4, 0.28); cascabel(t0 + i * 0.4); cascabel(t0 + i * 0.4 + 0.2); });
     setTimeout(function () { try { ctx.close(); } catch (e) {} }, DUR + 1500);
   }
+  var quitarToque = function () { document.removeEventListener("touchend", sonar, true); document.removeEventListener("click", sonar, true); };
   function sonar() {
-    if (sonado) return; sonado = true;
+    if (sonado) return;
     var a;
-    try { a = new Audio("navidad.mp3"); a.volume = 0.7; } catch (e) { campanitas(); return; }
+    try { a = new Audio("navidad.mp3?v=1"); a.volume = 0.7; a.preload = "auto"; } catch (e) { sonado = true; quitarToque(); campanitas(); return; }
     var p = a.play();
-    if (p && p.then) {
-      p.then(function () {
-        setTimeout(function () { var v = a.volume; var iv = setInterval(function () { v -= 0.1; if (v <= 0.02) { clearInterval(iv); try { a.pause(); } catch (e) {} } else a.volume = v; }, 70); }, DUR - 700);
-      }).catch(function () { campanitas(); });
-    } else campanitas();
+    if (!p || !p.then) return;
+    p.then(function () {
+      sonado = true; quitarToque();
+      setTimeout(function () { var v = a.volume; var iv = setInterval(function () { v -= 0.1; if (v <= 0.02) { clearInterval(iv); try { a.pause(); } catch (e) {} } else a.volume = v; }, 70); }, DUR - 700);
+    }).catch(function (err) {
+      if (err && err.name === "NotAllowedError") return;      // iOS aún no lo permite: se reintenta en el siguiente toque
+      sonado = true; quitarToque(); campanitas();            // el archivo no existe o no se pudo cargar
+    });
   }
-  var primerToque = function () { document.removeEventListener("pointerdown", primerToque, true); document.removeEventListener("touchend", primerToque, true); sonar(); };
-  document.addEventListener("pointerdown", primerToque, true);
-  document.addEventListener("touchend", primerToque, true);
+  /* iPhone solo permite audio dentro de "touchend" o "click" (no de "pointerdown") */
+  document.addEventListener("touchend", sonar, true);
+  document.addEventListener("click", sonar, true);
 })();
