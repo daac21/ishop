@@ -72,6 +72,8 @@
     "#ishopUsr .u-pie{ font-size:12.5px; opacity:.6; margin:14px 4px 0; }"
   ].join("\n");
 
+  (function () { var st2 = document.createElement("style"); st2.id = "ishopUsrCss"; st2.textContent = CSS_USR; (document.head || root).appendChild(st2); })();
+
   function fmtFecha(t) {
     var d = new Date(t), h = new Date(), p = function (x) { return String(x).padStart(2, "0"); }, hora = p(d.getHours()) + ":" + p(d.getMinutes());
     if (d.toDateString() === h.toDateString()) return "hoy " + hora;
@@ -119,15 +121,22 @@
   }
 
   /* Mantener presionado el título "Ajustes" ~2 segundos */
-  var HOLD = 2000, hold = 0, sx = 0, sy = 0;
+  var HOLD = 2000, holdP = 0, holdT = 0, sx = 0, sy = 0;
   var esAjustes = function (t) { var h = t && t.closest ? t.closest("#screenTitle, .set-page .home-heading h2") : null; return !!h && /^\s*Ajustes\s*$/.test(h.textContent); };
+  var abrir = function () { holdP = 0; holdT = 0; try { if (navigator.vibrate) navigator.vibrate(20); } catch (x) {} abrirUsuarios(); };
   document.addEventListener("pointerdown", function (e) {
     if (!esAjustes(e.target)) return;
-    sx = e.clientX; sy = e.clientY; clearTimeout(hold);
-    hold = setTimeout(function () { hold = 0; try { if (navigator.vibrate) navigator.vibrate(20); } catch (x) {} abrirUsuarios(); }, HOLD);
+    sx = e.clientX; sy = e.clientY; clearTimeout(holdP); holdP = setTimeout(abrir, HOLD);
   }, true);
-  ["pointerup", "pointercancel"].forEach(function (ev) { document.addEventListener(ev, function () { clearTimeout(hold); hold = 0; }, true); });
-  document.addEventListener("pointermove", function (e) { if (hold && (Math.abs(e.clientX - sx) > 12 || Math.abs(e.clientY - sy) > 12)) { clearTimeout(hold); hold = 0; } }, true);
+  ["pointerup", "pointercancel"].forEach(function (ev) { document.addEventListener(ev, function () { clearTimeout(holdP); holdP = 0; }, true); });
+  document.addEventListener("pointermove", function (e) { if (holdP && (Math.abs(e.clientX - sx) > 12 || Math.abs(e.clientY - sy) > 12)) { clearTimeout(holdP); holdP = 0; } }, true);
+  /* Respaldo con eventos táctiles: iOS a veces cancela el "pointer" al mantener presionado; este no se cancela por eso */
+  document.addEventListener("touchstart", function (e) {
+    var t = e.touches && e.touches[0]; if (!t || !esAjustes(e.target)) return;
+    sx = t.clientX; sy = t.clientY; clearTimeout(holdT); holdT = setTimeout(abrir, HOLD);
+  }, { capture: true, passive: true });
+  document.addEventListener("touchmove", function (e) { var t = e.touches && e.touches[0]; if (holdT && t && (Math.abs(t.clientX - sx) > 12 || Math.abs(t.clientY - sy) > 12)) { clearTimeout(holdT); holdT = 0; } }, { capture: true, passive: true });
+  document.addEventListener("touchend", function () { clearTimeout(holdT); holdT = 0; }, true);
   document.addEventListener("contextmenu", function (e) { if (esAjustes(e.target)) e.preventDefault(); }, true);
 
   /* ------------------------------ 2) NAVIDAD ------------------------------ */
