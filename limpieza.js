@@ -86,13 +86,13 @@ function limPad(host) {
 let limGateAbierto = false;
 async function limGate() {
   if (limGateAbierto) return;
-  const mes = limMesActual(), esCCmes = mes === LIM_CC_MES && limEsCC();
+  const mes = limMesActual(), esCCmes = limEsCC();
   try { if (localStorage.getItem(esCCmes ? "ishop_lim_ccok_" + mes : "ishop_lim_ok_" + mes) === "1") return; } catch (_) {}   // ya verificado este mes: cero lecturas a Firebase hasta el día 1
   const rol = await limRol(mes);
   if (!rol) return;
   const okMes = () => { try { localStorage.setItem("ishop_lim_ok_" + mes, "1"); if (esCCmes) localStorage.setItem("ishop_lim_ccok_" + mes, "1"); } catch (_) {} };
   let soloKolaz = false;
-  if (mes === LIM_CC_MES && limEsCC()) {                   // Carlos C = Kolaz (solo este mes)
+  if (limEsCC()) {                   // Carlos C = Kolaz (todos los meses)
     const kol = limPersonas(rol).find(p => limNorm(p.nombre) === "kolaz");
     if (kol) {
       const fsK = await limFirmasDe(mes);

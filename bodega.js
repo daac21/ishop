@@ -2251,7 +2251,7 @@ function bxEscCss3() {
     .bxv > :not(.bxv-top){ grid-column:2; }
     .bxv-photo, .bxv-editando .bxv-photo{ height:calc(100vh - 230px); height:calc(100dvh - 230px); }
   }
-  .bxv-re{ display:block; width:100%; margin-top:10px; border:1.5px solid var(--accent); border-radius:14px; padding:12px 8px; font:inherit; font-size:15px; font-weight:800; background:transparent; color:var(--accent); } .bxv-editando .bxv-re{ display:none; }
+  .bxv-sumrow{ display:flex; align-items:center; gap:8px; } .bxv-sumrow .bxv-sum{ flex:1; min-width:0; } .bxv-re{ flex:none; margin:10px 2px 4px 0; border:0; border-radius:999px; padding:8px 13px; font:inherit; font-size:13.5px; font-weight:800; background:var(--accent); color:#fff; white-space:nowrap; } .bxv-editando .bxv-re, .bxv-editando .bxv-sumrow{ display:none; }
   .bxv-act{ position:sticky; bottom:0; z-index:20; display:flex; gap:8px; padding:10px 0 calc(10px + env(safe-area-inset-bottom,0px)); margin-top:10px; background:var(--bg,#f2f2f7); }
   .bxv-act button{ flex:1; border:0; border-radius:14px; padding:13px 8px; font:inherit; font-size:15px; font-weight:800; background:var(--bx-fill); color:var(--text); } .bxv-act button.pri{ flex:1.5; background:var(--accent); color:#fff; } .bxv-act button:disabled{ opacity:.4; }
   `;
@@ -2286,10 +2286,9 @@ function buildBodegaEscaneo(ts) {
         <div class="bxv-tools"><span>Toca la foto donde está el renglón para ajustar la línea.</span><button type="button" id="bxvZm">Zoom ${ZOOMS[zoom]}%</button><button type="button" id="bxvRl">Reiniciar línea</button></div>
         <div class="bxv-focus"><button type="button" class="nv" id="bxvPr">▲</button><div class="fc"><small id="bxvN"></small><b class="fu" id="bxvU"></b><span class="fm" id="bxvM"></span></div><div class="fq"><span id="bxvQ"></span><small>piezas</small></div><button type="button" class="nv" id="bxvNx">▼</button></div>
       </div>
-      <div class="bxv-sum" id="bxvSum"></div><div id="bxeAv"></div>
+      <div class="bxv-sumrow"><div class="bxv-sum" id="bxvSum"></div><button type="button" id="bxeRe" class="bxv-re" title="Volver a subir este escaneo a Existencias">↻ Resubir</button></div><div id="bxeAv"></div>
       <div id="bxvList"></div>
       <details class="bxe-log" id="bxvLog"></details>
-      <button type="button" id="bxeRe" class="bxv-re">↻ Volver a subir este escaneo a Existencias</button>
       <div class="bxv-act"><button type="button" id="bxeRest">Restaurar</button><button type="button" id="bxeGc">Guardar cambios</button><button type="button" id="bxeGt" class="pri">Marcar revisado</button></div>`;
     const ph = $("#bxvPh");
     $("#bxvIn").style.width = ZOOMS[zoom] + "%";
