@@ -242,17 +242,19 @@
     setTimeout(function () { try { ctx.close(); } catch (e) {} }, DUR + 1500);
   }
   var quitarToque = function () { document.removeEventListener("touchend", sonar, true); document.removeEventListener("click", sonar, true); };
+  var intentando = false;
   function sonar() {
-    if (sonado) return;
+    if (sonado || intentando) return;     // touchend y click llegan casi juntos: solo se acepta el primero
+    intentando = true;
     var a;
     try { a = new Audio("navidad.mp3?v=1"); a.volume = 0.7; a.preload = "auto"; } catch (e) { sonado = true; quitarToque(); campanitas(); return; }
     var p = a.play();
-    if (!p || !p.then) return;
+    if (!p || !p.then) { intentando = false; return; }
     p.then(function () {
       sonado = true; quitarToque();
       setTimeout(function () { var v = a.volume; var iv = setInterval(function () { v -= 0.1; if (v <= 0.02) { clearInterval(iv); try { a.pause(); } catch (e) {} } else a.volume = v; }, 70); }, DUR - 700);
     }).catch(function (err) {
-      if (err && err.name === "NotAllowedError") return;      // iOS aún no lo permite: se reintenta en el siguiente toque
+      if (err && err.name === "NotAllowedError") { intentando = false; return; }      // iOS aún no lo permite: se reintenta en el siguiente toque
       sonado = true; quitarToque(); campanitas();            // el archivo no existe o no se pudo cargar
     });
   }
