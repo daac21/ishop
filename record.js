@@ -36,12 +36,12 @@
   function fmt(d) { return d.getDate() + " " + MESES[d.getMonth()]; }
 
   const css = `
-  #recordBtn{ position:absolute; right:52px; top:calc(var(--safe-top) + 10px); height:32px; padding:0 13px 0 10px; border:none; border-radius:16px;
-    display:flex; align-items:center; gap:6px; color:#fff; font:inherit; font-size:14px; font-weight:650; letter-spacing:-0.01em;
+  #recordBtn{ position:absolute; right:56px; top:calc(var(--safe-top) + 11px); height:38px; padding:0 16px 0 12px; border:none; border-radius:19px;
+    display:flex; align-items:center; gap:7px; color:#fff; font:inherit; font-size:16px; font-weight:650; letter-spacing:-0.01em;
     background:linear-gradient(135deg,#5183e5,#4247d5); box-shadow:0 4px 12px rgba(66,71,213,.32), inset 0 1px 0 rgba(255,255,255,.25); }
   #recordBtn[hidden]{ display:none; }
   #recordBtn:active{ transform:scale(.95); }
-  #recordBtn svg{ width:16px; height:16px; }
+  #recordBtn svg{ width:20px; height:20px; }
   .rc-wrap{ padding-bottom:8px; }
   .rc-week{ display:flex; align-items:center; gap:6px; margin:0 0 12px; }
   .rc-weeklabel{ flex:1; text-align:center; display:flex; flex-direction:column; }

@@ -2,7 +2,7 @@
    EXTRAS
    1) Android: clase "is-android" y reglas que SOLO aplican a Android.
    2) Navidad (solo diciembre de 2026, se quita sola el 1 de enero): nieve + foquitos + sonido de 5 s.
-   3) Usuarios de la app: mantener presionado el título "Ajustes" abre la lista de quién usa la app.
+   3) Usuarios de la app: se abre desde Administración → Usuarios.
    ===================================================================== */
 (function () {
   "use strict";
@@ -120,24 +120,8 @@
     cargar();
   }
 
-  /* Mantener presionado el título "Ajustes" ~2 segundos */
-  var HOLD = 2000, holdP = 0, holdT = 0, sx = 0, sy = 0;
-  var esAjustes = function (t) { var h = t && t.closest ? t.closest("#screenTitle, .set-page .home-heading h2") : null; return !!h && /^\s*Ajustes\s*$/.test(h.textContent); };
-  var abrir = function () { holdP = 0; holdT = 0; try { if (navigator.vibrate) navigator.vibrate(20); } catch (x) {} abrirUsuarios(); };
-  document.addEventListener("pointerdown", function (e) {
-    if (!esAjustes(e.target)) return;
-    sx = e.clientX; sy = e.clientY; clearTimeout(holdP); holdP = setTimeout(abrir, HOLD);
-  }, true);
-  ["pointerup", "pointercancel"].forEach(function (ev) { document.addEventListener(ev, function () { clearTimeout(holdP); holdP = 0; }, true); });
-  document.addEventListener("pointermove", function (e) { if (holdP && (Math.abs(e.clientX - sx) > 12 || Math.abs(e.clientY - sy) > 12)) { clearTimeout(holdP); holdP = 0; } }, true);
-  /* Respaldo con eventos táctiles: iOS a veces cancela el "pointer" al mantener presionado; este no se cancela por eso */
-  document.addEventListener("touchstart", function (e) {
-    var t = e.touches && e.touches[0]; if (!t || !esAjustes(e.target)) return;
-    sx = t.clientX; sy = t.clientY; clearTimeout(holdT); holdT = setTimeout(abrir, HOLD);
-  }, { capture: true, passive: true });
-  document.addEventListener("touchmove", function (e) { var t = e.touches && e.touches[0]; if (holdT && t && (Math.abs(t.clientX - sx) > 12 || Math.abs(t.clientY - sy) > 12)) { clearTimeout(holdT); holdT = 0; } }, { capture: true, passive: true });
-  document.addEventListener("touchend", function () { clearTimeout(holdT); holdT = 0; }, true);
-  document.addEventListener("contextmenu", function (e) { if (esAjustes(e.target)) e.preventDefault(); }, true);
+  /* Ahora se abre desde el menú lateral → Administración → Usuarios (avisos.js) */
+  window.ishopAbrirUsuarios = abrirUsuarios;
 
   /* ------------------------------ 2) NAVIDAD ------------------------------ */
   var NAVIDAD_ANIO = 2026;

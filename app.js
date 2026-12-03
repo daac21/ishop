@@ -263,19 +263,7 @@ function dsWatermark() {
   w.className = "ds-wm";
   w.setAttribute("aria-hidden", "true");
   w.innerHTML = "<i></i><span>daac</span><i></i>";
-  // Oculto: mantener presionado "daac" 1 s → Bodega
-  const sp = w.querySelector("span");
-  let t = null;
-  sp.addEventListener("pointerdown", (e) => {
-    if (e.pointerType === "mouse" && e.button !== 0) return;
-    clearTimeout(t);
-    t = setTimeout(() => {
-      if (navigator.vibrate) navigator.vibrate(15);
-      if (currentEntry().screen !== "bodega") navigate({ screen: "bodega", title: "Bodega" });
-    }, 1000);
-  });
-  ["pointerup", "pointerleave", "pointercancel"].forEach(ev => sp.addEventListener(ev, () => clearTimeout(t)));
-  sp.addEventListener("contextmenu", (e) => e.preventDefault());
+  // (Bodega ahora está en el menú lateral → Administración → Bodega)
   return w;
 }
 
@@ -445,7 +433,7 @@ settingsBtn.setAttribute("aria-label", "Ajustes");
 settingsBtn.hidden = true;
 settingsBtn.innerHTML = `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3v2.4M12 18.6V21M3 12h2.4M18.6 12H21M5.6 5.6l1.7 1.7M16.7 16.7l1.7 1.7M5.6 18.4l1.7-1.7M16.7 7.3l1.7-1.7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
 document.getElementById("topbar").appendChild(settingsBtn);
-settingsBtn.addEventListener("click", () => navigate({ screen: "settings", title: "Ajustes" }));
+settingsBtn.addEventListener("click", () => { if (typeof ishopMenuLateral === "function") ishopMenuLateral(); else navigate({ screen: "settings", title: "Colores" }); });
 
 // Botón Récord (junto al engrane): solo se ve en el inicio
 const recordBtn = document.createElement("button");
@@ -497,6 +485,7 @@ function render(isForward) {
   document.documentElement.classList.toggle("docs-mode", /^docs/.test(entry.screen));
   ishopAplicarTema();
   setRepairTheme(entry.screen === "repair");
+  if (typeof ishopFitTitle === "function") ishopFitTitle(entry.title);   // en el inicio el título es el nombre de la persona
 
   const node = buildScreen(entry);
   node.classList.add("screen");
@@ -555,6 +544,12 @@ function buildScreen(entry) {
     el.appendChild(buildRepair(entry.category, entry.model, entry.variant));
   } else if (entry.screen === "settings") {
     el.appendChild(buildSettings(entry));
+  } else if (entry.screen === "admin") {
+    el.appendChild(buildAdmin());
+  } else if (entry.screen === "avisos") {
+    el.appendChild(buildAvisos());
+  } else if (entry.screen === "avisoNuevo") {
+    el.appendChild(buildAvisoNuevo(entry.k, entry.nombre));
   } else if (entry.screen === "recordEquipo") {
     // Hoja de Google "Record" del equipo: se abre dentro de la app y siempre muestra lo último (solo se carga al entrar aquí)
     const RECORD_URL = "https://docs.google.com/spreadsheets/d/1IZ-agdDv36efr-7rDDvY7bbEHT_srJfb7Tx_NlffbPo/htmlview";
@@ -642,12 +637,8 @@ function buildHome() {
   const wrap = document.createElement("div");
   wrap.className = "home-wrap";
 
-  const heading = document.createElement("div");
-  heading.className = "home-heading";
-  const nom = ishopAjustes().nombre;
-  heading.innerHTML = `<h2></h2><p>¿Qué herramienta necesitas?</p>`;
-  heading.querySelector("h2").textContent = nom ? `Hola, ${nom}.` : "Hola.";
-  wrap.appendChild(heading);
+  // Arriba: aviso rojo (si tiene uno) + recuadro discreto con su mueble de limpieza (avisos.js)
+  if (typeof ishopHomeTop === "function") wrap.appendChild(ishopHomeTop());
 
   const exBtn = document.createElement("button");
   exBtn.className = "home-exist";
@@ -2727,7 +2718,7 @@ function buildSettings(entry) {
   const wrap = document.createElement("div");
   wrap.className = "set-page";
   wrap.innerHTML = `
-    <div class="home-heading"><h2>${entry.welcome ? "¡Bienvenido!" : "Ajustes"}</h2>
+    <div class="home-heading"><h2>${entry.welcome ? "¡Bienvenido!" : "Colores"}</h2>
       <p>${entry.welcome ? "Configura tu app. Esto se guarda solo en tu teléfono y lo cambias cuando quieras." : "Se guardan solos en este teléfono."}</p></div>
     <div class="set-card"><label class="set-label" for="setNombre">Tu nombre</label>
       <input id="setNombre" class="set-input" type="text" maxlength="30" autocomplete="off" autocapitalize="words" placeholder="Escribe tu nombre"></div>
