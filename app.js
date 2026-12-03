@@ -546,6 +546,12 @@ function buildScreen(entry) {
     el.appendChild(buildSettings(entry));
   } else if (entry.screen === "admin") {
     el.appendChild(buildAdmin());
+  } else if (entry.screen === "adminAcceso") {
+    el.appendChild(buildAdminAcceso(entry.target));
+  } else if (entry.screen === "adminTemas") {
+    el.appendChild(buildAdminTemas());
+  } else if (entry.screen === "adminAudio") {
+    el.appendChild(buildAdminAudio());
   } else if (entry.screen === "avisos") {
     el.appendChild(buildAvisos());
   } else if (entry.screen === "avisoNuevo") {

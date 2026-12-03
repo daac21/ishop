@@ -209,16 +209,51 @@ async function limPreview(rol, firmas, ancho, calidad) {
   if (plano) { const pw = 640, ph = pw * plano.height / plano.width; x.drawImage(plano, (792 - pw) / 2, 234, pw, ph); }
   return cv.toDataURL("image/jpeg", calidad);
 }
+/* Zoom con dos dedos (pellizcar), arrastrar con un dedo y doble toque; en computadora, rueda del ratón */
+function limZoom(vp, img) {
+  let s = 1, x = 0, y = 0, d0 = 0, s0 = 1, c0 = null, x0 = 0, y0 = 0, ult = null, mov = false, tapT = 0;
+  const P = new Map();
+  vp.style.touchAction = "none"; img.style.transformOrigin = "0 0"; img.style.willChange = "transform";
+  const clamp = () => { const vw = vp.clientWidth, vh = vp.clientHeight, w = img.clientWidth * s, h = img.clientHeight * s; x = w <= vw ? (vw - w) / 2 : Math.min(0, Math.max(vw - w, x)); y = h <= vh ? (vh - h) / 2 : Math.min(0, Math.max(vh - h, y)); };
+  const apply = () => { clamp(); img.style.transform = "translate(" + x + "px," + y + "px) scale(" + s + ")"; };
+  const rel = e => { const r = vp.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  const zoomA = (ns, cx, cy) => { ns = Math.min(6, Math.max(1, ns)); const k = ns / s; x = cx - (cx - x) * k; y = cy - (cy - y) * k; s = ns; apply(); };
+  const dos = () => { const a = Array.from(P.values()); return { d: Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) || 1, c: { x: (a[0].x + a[1].x) / 2, y: (a[0].y + a[1].y) / 2 } }; };
+  vp.addEventListener("pointerdown", e => {
+    if (e.target.closest && e.target.closest("button")) return;
+    try { vp.setPointerCapture(e.pointerId); } catch (_) {}
+    P.set(e.pointerId, rel(e)); mov = false; ult = rel(e);
+    if (P.size === 2) { const t = dos(); d0 = t.d; s0 = s; c0 = t.c; x0 = x; y0 = y; }
+  });
+  vp.addEventListener("pointermove", e => {
+    if (!P.has(e.pointerId)) return;
+    const p = rel(e); P.set(e.pointerId, p);
+    if (P.size >= 2) { const t = dos(), ns = Math.min(6, Math.max(1, s0 * t.d / d0)), k = ns / s0; x = t.c.x - (c0.x - x0) * k; y = t.c.y - (c0.y - y0) * k; s = ns; mov = true; apply(); }
+    else if (s > 1) { if (Math.abs(p.x - ult.x) + Math.abs(p.y - ult.y) > 2) mov = true; x += p.x - ult.x; y += p.y - ult.y; apply(); }
+    else if (Math.abs(p.x - ult.x) + Math.abs(p.y - ult.y) > 6) mov = true;
+    ult = p;
+  });
+  const fin = e => {
+    if (!P.has(e.pointerId)) return;
+    const p = P.get(e.pointerId), era1 = P.size === 1; P.delete(e.pointerId);
+    if (P.size === 1) { ult = Array.from(P.values())[0]; }
+    if (era1 && !mov && e.type === "pointerup") { const n = Date.now(); if (n - tapT < 320) { tapT = 0; if (s > 1.05) { s = 1; apply(); } else zoomA(2.5, p.x, p.y); } else tapT = n; }
+  };
+  vp.addEventListener("pointerup", fin); vp.addEventListener("pointercancel", fin);
+  vp.addEventListener("wheel", e => { e.preventDefault(); const p = rel(e); zoomA(s * (e.deltaY < 0 ? 1.18 : 1 / 1.18), p.x, p.y); }, { passive: false });
+  return { reset: () => { s = 1; x = 0; y = 0; apply(); } };
+}
 function limVisor(rol, firmas) {
   const ov = document.createElement("div"); ov.className = "lim-vis"; ov.innerHTML = `<button type="button" class="lim-x">✕</button><div class="lim-vp"><img alt=""></div>`;
-  document.body.appendChild(ov); const img = ov.querySelector("img"); let z = false;
-  limPreview(rol, firmas, 1500, .6).then(u => { img.src = u; });
-  img.addEventListener("click", () => { z = !z; img.style.width = z ? "230%" : "100%"; });
-  ov.querySelector(".lim-x").addEventListener("click", () => ov.remove());
+  document.body.appendChild(ov); const img = ov.querySelector("img"), z = limZoom(ov.querySelector(".lim-vp"), img);
+  img.addEventListener("load", z.reset);
+  limPreview(rol, firmas, 2400, .72).then(u => { img.src = u; });
+  window.addEventListener("resize", z.reset);
+  ov.querySelector(".lim-x").addEventListener("click", () => { window.removeEventListener("resize", z.reset); ov.remove(); });
 }
 /* Cuadro: previa + PDF de un mes (se usa en Limpieza y en Registros) */
 function limCuadroPrevia(host, getRol, getFirmas) {
-  host.innerHTML = `<div class="lim-prev"><img alt="Previa del rol de limpieza"><small>Toca la imagen para verla grande</small></div>`;
+  host.innerHTML = `<div class="lim-prev"><img alt="Previa del rol de limpieza"><small>Toca la imagen para verla grande y amplíala con dos dedos</small></div>`;
   const img = host.querySelector("img"); let tmr = 0, ultima = "";
   const pinta = async () => { const rol = getRol(); if (!rol) return; const f = getFirmas(), sig = JSON.stringify([rol.titulo, Object.keys(f).map(n => n + (f[n] && f[n].ts))]); if (sig === ultima) return; ultima = sig; img.src = await limPreview(rol, f, 700, .4); };
   img.addEventListener("click", () => { const rol = getRol(); if (rol) limVisor(rol, getFirmas()); });
@@ -387,7 +422,7 @@ function limCss() {
   .lim-reg{ display:flex; align-items:center; width:100%; text-align:left; gap:2px; margin-top:12px; padding:14px 16px; border:0; border-radius:16px; background:var(--surface,#fff); color:var(--text); font:inherit; box-shadow:0 1px 0 rgba(0,0,0,.08); flex-wrap:wrap; position:relative; }
   .lim-reg b{ flex-basis:100%; font-size:17px; } .lim-reg small{ color:var(--text-secondary); font-size:13px; } .lim-reg i{ position:absolute; right:16px; top:50%; width:8px; height:8px; border-right:2px solid currentColor; border-bottom:2px solid currentColor; transform:translateY(-50%) rotate(-45deg); opacity:.5; }
   .lim-del{ width:100%; margin-top:16px; padding:13px; border:0; border-radius:14px; background:rgba(255,69,58,.14); color:#e5392e; font:inherit; font-weight:800; font-size:15px; }
-  .lim-vis{ position:fixed; inset:0; z-index:99998; background:rgba(0,0,0,.92); display:flex; flex-direction:column; } .lim-vp{ flex:1; overflow:auto; -webkit-overflow-scrolling:touch; padding:56px 8px 20px; } .lim-vp img{ width:100%; display:block; background:#fff; border-radius:8px; max-width:none; }
+  .lim-vis{ position:fixed; inset:0; z-index:99998; background:rgba(0,0,0,.92); display:flex; flex-direction:column; } .lim-vp{ flex:1; position:relative; overflow:hidden; touch-action:none; } .lim-vp img{ width:100%; display:block; background:#fff; max-width:none; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
   .lim-x{ position:absolute; top:calc(env(safe-area-inset-top,0px) + 10px); right:12px; z-index:2; width:40px; height:40px; border:0; border-radius:50%; background:rgba(255,255,255,.2); color:#fff; font-size:20px; }
   .ase-hero{ margin:8px 2px 18px; } .ase-hero small{ font-size:12px; font-weight:800; letter-spacing:.22em; color:#8e5bd0; } .ase-hero h2{ margin:2px 0 4px; font-size:40px; font-weight:850; letter-spacing:-.035em; background:linear-gradient(120deg,#0a84ff,#12b5c9 55%,#2fcf8a); -webkit-background-clip:text; background-clip:text; color:transparent; } .ase-hero p{ margin:0; color:var(--text-secondary); font-size:15px; }
   .ase-card{ position:relative; display:flex; align-items:center; gap:14px; width:100%; text-align:left; padding:16px; border:0; border-radius:22px; color:#fff; font:inherit; background:linear-gradient(125deg,#0f5c6e,#168a9b 60%,#0d4a5a); box-shadow:0 12px 26px rgba(15,92,110,.32), inset 0 1px 0 rgba(255,255,255,.2); }

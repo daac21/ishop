@@ -125,8 +125,10 @@
 
   /* ------------------------------ 2) NAVIDAD ------------------------------ */
   var NAVIDAD_ANIO = 2026;
-  var activaNavidad = function () { var d = new Date(); return d.getFullYear() === NAVIDAD_ANIO && d.getMonth() === 11; };
-  if (!activaNavidad()) return;
+  var cfgApp = function () { try { return JSON.parse(localStorage.getItem("ishop_cfg") || "{}") || {}; } catch (e) { return {}; } };
+  var fechaNavidad = function () { var d = new Date(); return d.getFullYear() === NAVIDAD_ANIO && d.getMonth() === 11; };
+  var activaNavidad = function () { return fechaNavidad() && cfgApp().nav !== false; };   // Administración → Temas
+  if (!fechaNavidad()) return;
 
   var CSS_NAV = [
     "#ishopNavidad{ position:fixed; left:0; top:0; right:0; bottom:0; pointer-events:none; z-index:9000; }",
@@ -190,11 +192,14 @@
     }
     function arrancar() { if (!raf) { ultimo = 0; raf = requestAnimationFrame(cuadro); } }
     function detener() { if (raf) { cancelAnimationFrame(raf); raf = 0; } }
-    document.addEventListener("visibilitychange", function () { if (document.hidden) detener(); else if (activo) arrancar(); });
+    var vis = function () { if (document.hidden) detener(); else if (activo) arrancar(); };
+    document.addEventListener("visibilitychange", vis);
     arrancar();
-    parar = function () { detener(); window.removeEventListener("resize", medir); luces.remove(); cont.remove(); s.remove(); activo = false; };
+    parar = function () { detener(); window.removeEventListener("resize", medir); document.removeEventListener("visibilitychange", vis); luces.remove(); cont.remove(); s.remove(); activo = false; };
   }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", montar); else montar();
+  var sincronizar = function () { if (activaNavidad()) montar(); else if (activo && parar) parar(); };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", sincronizar); else sincronizar();
+  window.addEventListener("ishop-config", sincronizar);
   setInterval(function () { if (activo && !activaNavidad() && parar) parar(); }, 60000);
 
   /* ---- Sonido de 5 segundos (una vez por apertura). iPhone/Android exigen un toque antes de permitir audio,
@@ -228,6 +233,7 @@
   var quitarToque = function () { document.removeEventListener("touchend", sonar, true); document.removeEventListener("click", sonar, true); };
   var intentando = false;
   function sonar() {
+    if (cfgApp().aud === false) return;   // Administración → Audio
     if (sonado || intentando) return;     // touchend y click llegan casi juntos: solo se acepta el primero
     intentando = true;
     var a;
