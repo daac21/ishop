@@ -221,8 +221,8 @@ function bodegaFilasDeTexto(texto) {
     const nums = [...toks.join(" ").matchAll(/\d[\d,]*[.,]\d{2}(?!\d)/g)];
     if (raw.length < 10 || !nums.length) return;
     const q = nums[nums.length - 1][0];
-    const val = parseFloat(q.replace(/,(?=\d{3}\b)/g, "").replace(",", "."));
-    if (isFinite(val)) filas.push({ raw: raw.slice(0, 13), qty: Math.round(val) });
+    const val = parseFloat(q.replace(/,(?=\d{3}\b)/g, "").replace(",", ".")), neg = /-\s*\d[\d,]*[.,]\d{2}(?!\d)\s*$/.test(l.trim());
+    if (isFinite(val)) filas.push({ raw: raw.slice(0, 13), qty: neg ? 0 : Math.round(val) });
   });
   return filas;
 }
@@ -477,6 +477,66 @@ function bodegaMiniFila(base, f) {
   } catch (e) { return null; }
 }
 
+/* ---------- Afinado por forma: signo menos y 3 vs 5 (impresora de puntos) ---------- */
+function bodegaOtsu(g) {
+  const hist = new Uint32Array(256); for (let i = 0; i < g.length; i++) hist[g[i] | 0]++;
+  let sum = 0; for (let t = 0; t < 256; t++) sum += t * hist[t];
+  let sB = 0, wB = 0, mx = -1, th = 128; const n = g.length;
+  for (let t = 0; t < 256; t++) { wB += hist[t]; if (!wB) continue; const wF = n - wB; if (!wF) break; sB += t * hist[t];
+    const mB = sB / wB, mF = (sum - sB) / wF, bt = wB * wF * (mB - mF) * (mB - mF); if (bt > mx) { mx = bt; th = t; } }
+  return th;
+}
+/* Analiza el recorte de la cantidad con datos de gris (g, w, h): devuelve { neg, glifos:[{ul,ur}] } */
+function bodegaAnalizarGlifos(g, w, h) {
+  const th = bodegaOtsu(g), b = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) b[i] = g[i] <= th ? 1 : 0;   // tinta = oscuro (la base ya viene con letra oscura)
+  const col = new Uint8Array(w); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (b[y * w + x]) col[x] = 1;
+  const gl = []; let s = -1;
+  for (let x = 0; x <= w; x++) {
+    const on = x < w && col[x];
+    if (on && s < 0) s = x;
+    if (!on && s >= 0) {
+      let y0 = h, y1 = -1; for (let y = 0; y < h; y++) for (let xx = s; xx < x; xx++) if (b[y * w + xx]) { if (y < y0) y0 = y; if (y + 1 > y1) y1 = y + 1; }
+      gl.push({ a: s, e: x, y0, y1 }); s = -1;
+    }
+  }
+  if (!gl.length) return null;
+  const H = Math.max(...gl.map(q => q.y1 - q.y0));
+  const digs = gl.filter(q => q.y1 - q.y0 >= 0.6 * H), peq = gl.filter(q => q.y1 - q.y0 < 0.6 * H);
+  if (!digs.length) return null;
+  const top = Math.min(...digs.map(q => q.y0)), bot = Math.max(...digs.map(q => q.y1)), DH = bot - top;
+  let neg = false; const f = digs[0];
+  peq.forEach(q => { if (q.e <= f.a + 1 && (q.y1 - q.y0) <= 0.4 * DH && (q.e - q.a) >= 0.15 * DH) { const mid = ((q.y0 + q.y1) / 2 - top) / DH; if (mid > 0.3 && mid < 0.7) neg = true; } });
+  const media = (xa, xb, ya, yb) => { let n = 0, t = 0; for (let y = ya; y < yb; y++) for (let x = xa; x < xb; x++) { t++; n += b[y * w + x]; } return t ? n / t : 0; };
+  const glifos = digs.map(q => {
+    const wd = q.e - q.a, ya = top + Math.floor(DH * 0.1), yb = top + Math.floor(DH * 0.45);
+    return { ul: media(q.a, q.a + Math.max(1, Math.floor(wd * 0.35)), ya, yb), ur: media(q.a + Math.floor(wd * 0.65), q.e, ya, yb) };
+  });
+  return { neg, glifos };
+}
+/* Cantidad ya leída (número) + su caja → { qty, neg }. Si es negativa (-1) la existencia es 0. El 5 con la raya arriba a la izquierda no se confunde con 3. */
+function bodegaAfinarCantidad(base, qb, qty) {
+  try {
+    if (!qb || qty == null) return { qty, neg: false };
+    const h0 = qb.h, pad = Math.round(h0 * 0.5);
+    const X0 = Math.max(0, Math.floor(qb.x - h0 * 1.6)), X1 = Math.min(base.w, Math.ceil(qb.x + qb.w + pad));
+    const Y0 = Math.max(0, Math.floor(qb.y - pad / 2)), Y1 = Math.min(base.h, Math.ceil(qb.y + qb.h + pad / 2));
+    const w = X1 - X0, h = Y1 - Y0; if (w < 10 || h < 8) return { qty, neg: false };
+    const px = base.cv.getContext("2d").getImageData(X0, Y0, w, h).data, g = new Uint8Array(w * h);
+    for (let i = 0; i < w * h; i++) g[i] = px[i * 4];
+    const r = bodegaAnalizarGlifos(g, w, h); if (!r) return { qty, neg: false };
+    if (r.neg) return { qty: 0, neg: true };
+    const s = String(Math.abs(qty));
+    if (r.glifos.length !== s.length + 2) return { qty, neg: false };   // no cuadra el conteo de dígitos: se deja lo que leyó el lector
+    let t = "";
+    for (let i = 0; i < s.length; i++) {
+      const d = s[i], q = r.glifos[i], dif = q.ul - q.ur;
+      t += (d === "3" || d === "5") ? (dif > 0.05 ? "5" : dif < -0.05 ? "3" : d) : d;
+    }
+    return { qty: parseInt(t, 10), neg: false };
+  } catch (e) { return { qty, neg: false }; }
+}
+
 /* Cantidad: varias lecturas y se queda con la que más se repite */
 async function bodegaLeerCantidad(worker, base, fila) {
   const v = new Map(); let total = 0;
@@ -495,7 +555,8 @@ async function bodegaLeerCantidad(worker, base, fila) {
   }
   if (!total) return { qty: null, share: 0, alt: null };
   const orden = [...v.entries()].sort((a, b) => b[1] - a[1]);
-  return { qty: orden[0][0], share: orden[0][1] / total, alt: orden[1] ? orden[1][0] : null };
+  const af = bodegaAfinarCantidad(base, fila.qty, orden[0][0]);
+  return { qty: af.qty, share: af.neg ? 1 : orden[0][1] / total, alt: orden[1] ? orden[1][0] : null, neg: af.neg };
 }
 
 /* Foto → { stock, fecha, dudosos, nuevos, leidos, revisar } */
