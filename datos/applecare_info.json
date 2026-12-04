@@ -372,7 +372,7 @@
   "iPad": {
     "iPad A16": {
       "AppleCare+": {
-        "precio": 1799,
+        "precio": 1999,
         "deducibles": {
           "Pantalla": 559,
           "Otros daños": 1899,
@@ -390,7 +390,7 @@
     },
     "iPad mini A17 Pro": {
       "AppleCare+": {
-        "precio": 1799,
+        "precio": 1999,
         "deducibles": {
           "Pantalla": 559,
           "Otros daños": 1899,
@@ -426,7 +426,7 @@
     },
     "iPad Air 11 M4": {
       "AppleCare+": {
-        "precio": 1999,
+        "precio": 2199,
         "deducibles": {
           "Pantalla": 559,
           "Otros daños": 1899,
@@ -444,7 +444,7 @@
     },
     "iPad Air 13 M4": {
       "AppleCare+": {
-        "precio": 2499,
+        "precio": 2699,
         "deducibles": {
           "Pantalla": 559,
           "Otros daños": 1899,
@@ -462,7 +462,7 @@
     },
     "iPad Pro 11 M5": {
       "AppleCare+": {
-        "precio": 3699,
+        "precio": 4099,
         "deducibles": {
           "Pantalla": 559,
           "Otros daños": 1899,
@@ -480,7 +480,7 @@
     },
     "iPad Pro 13 M5": {
       "AppleCare+": {
-        "precio": 4199,
+        "precio": 4599,
         "deducibles": {
           "Pantalla": 559,
           "Otros daños": 1899,
@@ -500,7 +500,7 @@
   "Mac": {
     "Mac mini": {
       "AppleCare+": {
-        "precio": 2299,
+        "precio": 2699,
         "deducibles": {
           "Pantalla o carcasa": 1899,
           "Otros daños": 6499
@@ -515,7 +515,7 @@
     },
     "Mac Studio": {
       "AppleCare+": {
-        "precio": 4199,
+        "precio": 4499,
         "deducibles": {
           "Pantalla o carcasa": 1899,
           "Otros daños": 6499
@@ -530,7 +530,7 @@
     },
     "iMac": {
       "AppleCare+": {
-        "precio": 4199,
+        "precio": 4499,
         "deducibles": {
           "Pantalla o carcasa": 1899,
           "Otros daños": 6499
@@ -560,7 +560,7 @@
     },
     "MacBook Neo": {
       "AppleCare+": {
-        "precio": 3299,
+        "precio": 3499,
         "deducibles": {
           "Pantalla o carcasa": 999,
           "Otros daños": 2999
@@ -575,7 +575,7 @@
     },
     "MacBook Air 13": {
       "AppleCare+": {
-        "precio": 4799,
+        "precio": 5549,
         "deducibles": {
           "Pantalla o carcasa": 1899,
           "Otros daños": 6499
@@ -590,7 +590,7 @@
     },
     "MacBook Air 15": {
       "AppleCare+": {
-        "precio": 5299,
+        "precio": 6149,
         "deducibles": {
           "Pantalla o carcasa": 1899,
           "Otros daños": 6499
@@ -605,7 +605,7 @@
     },
     "MacBook Pro 14": {
       "AppleCare+": {
-        "precio": 6299,
+        "precio": 7199,
         "deducibles": {
           "Pantalla o carcasa": 1899,
           "Otros daños": 6499
@@ -650,7 +650,7 @@
     },
     "MacBook Pro 16": {
       "AppleCare+": {
-        "precio": 8799,
+        "precio": 10499,
         "deducibles": {
           "Pantalla o carcasa": 1899,
           "Otros daños": 6499
