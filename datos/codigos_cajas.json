@@ -36,20 +36,20 @@
     { "modelo": "Watch S11",            "precio": 1749, "externo": "2 021943676662", "interno": "0 195950926804" }
   ],
   "iPad": [
-    { "modelo": "iPad Pro 13\" (M5)",   "precio": 4199, "externo": "2 021943691924", "interno": "0 195951017662" },
-    { "modelo": "iPad Pro 11\" (M5)",   "precio": 3699, "externo": "2 021943691993", "interno": "0 195951017747" },
-    { "modelo": "iPad Air 13\" (M4)",   "precio": 2499, "externo": "2 021943733228", "interno": "0 195951188041" },
-    { "modelo": "iPad Air 11\" (M4)",   "precio": 1999, "externo": "2 021943733297", "interno": "0 195951188126" },
-    { "modelo": "iPad Mini A17 Pro",    "precio": 1799, "externo": "2 021942878241", "interno": "0 195950206999" },
-    { "modelo": "iPad (A16)",           "precio": 1799, "externo": "2 021942923187", "interno": "0 195950542189" }
+    { "modelo": "iPad Pro 13\" (M5)",   "precio": 4599, "externo": "2 021943691924", "interno": "0 195951017662" },
+    { "modelo": "iPad Pro 11\" (M5)",   "precio": 4099, "externo": "2 021943691993", "interno": "0 195951017747" },
+    { "modelo": "iPad Air 13\" (M4)",   "precio": 2699, "externo": "2 021943733228", "interno": "0 195951188041" },
+    { "modelo": "iPad Air 11\" (M4)",   "precio": 2199, "externo": "2 021943733297", "interno": "0 195951188126" },
+    { "modelo": "iPad Mini A17 Pro",    "precio": 1999, "externo": "2 021942878241", "interno": "0 195950206999" },
+    { "modelo": "iPad (A16)",           "precio": 1999, "externo": "2 021942923187", "interno": "0 195950542189" }
   ],
   "Mac": [
-    { "modelo": "MacBook Pro 16 M5 Pro/M5 Max", "precio": 8799, "externo": "2 021943733013", "interno": "0 195951183701" },
+    { "modelo": "MacBook Pro 16 M5 Pro/M5 Max", "precio": 10499, "externo": "2 021943733013", "interno": "0 195951183701" },
     { "modelo": "MacBook Pro 14 M5 Pro/M5 Max", "precio": 6299, "externo": "2 021943732801", "interno": "0 195951183787" },
-    { "modelo": "MacBook Pro 14 M5",            "precio": 6299, "externo": "2 021943691856", "interno": "0 195951016177" },
-    { "modelo": "MacBook Air 15 (M5)",          "precio": 5299, "externo": "2 021943732948", "interno": "0 195951184746" },
-    { "modelo": "MacBook Air 13 (M5)",          "precio": 4799, "externo": "2 021943732870", "interno": "0 195951184821" },
-    { "modelo": "MacBook Neo 13 A18 Pro",       "precio": 3299, "externo": "2 021943733501", "interno": "0 195951182933" }
+    { "modelo": "MacBook Pro 14 M5",            "precio": 7199, "externo": "2 021943691856", "interno": "0 195951016177" },
+    { "modelo": "MacBook Air 15 (M5)",          "precio": 6149, "externo": "2 021943732948", "interno": "0 195951184746" },
+    { "modelo": "MacBook Air 13 (M5)",          "precio": 5549, "externo": "2 021943732870", "interno": "0 195951184821" },
+    { "modelo": "MacBook Neo 13 A18 Pro",       "precio": 3499, "externo": "2 021943733501", "interno": "0 195951182933" }
   ],
   "Studio Display": [
     { "modelo": "Studio Display XDR",           "precio": 6499, "externo": "2 021943733150", "interno": "0 195951182209" },
