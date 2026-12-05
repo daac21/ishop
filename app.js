@@ -600,6 +600,8 @@ function buildScreen(entry) {
     el.appendChild(buildCajasModels(entry.category));
   } else if (entry.screen === "cajasDetail") {
     el.appendChild(buildCajasDetail(entry.category, entry.modelo));
+  } else if (entry.screen === "buybackRemoto") {
+    el.appendChild(buildBuyBackRemoto());
   } else if (entry.screen === "arcade") {
     el.appendChild(buildArcade());
   } else if (entry.screen === "minesweeper") {
@@ -681,6 +683,15 @@ function buildHome() {
     <span class="home-tile-chev"></span>`;
   ase.addEventListener("click", () => navigate({ screen: "asesores", title: "Asesores" }));
   wrap.appendChild(ase);
+
+  const bbr = document.createElement("button");
+  bbr.className = "home-reg bb-reg";
+  bbr.innerHTML = `
+    <span class="home-reg-icon">📲</span>
+    <span class="home-reg-text"><strong>Buy Back Remoto</strong></span>
+    <span class="home-tile-chev"></span>`;
+  bbr.addEventListener("click", () => navigate({ screen: "buybackRemoto", title: "Buy Back Remoto" }));
+  wrap.appendChild(bbr);
 
   async function handleMenuClick(item) {
     if (item.id === "cubre") {
