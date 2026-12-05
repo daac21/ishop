@@ -2,7 +2,8 @@
    MENÚ LATERAL · ADMINISTRACIÓN · ACCESORIOS (AVISOS) · CONFIGURACIÓN · INICIO
    - Menú lateral (engrane): Colores · Bodega · Accesorios · Administración.
        Administración pide la contraseña maestra; Bodega y Accesorios piden una de las contraseñas que se guardan en Administración.
-   - Administración: Usuarios · Bodega (contraseñas) · Accesorios (contraseñas) · Temas · Audio.
+   - Administración: Usuarios · Bodega · Accesorios · Gerencia (contraseñas) · Temas · Audio.
+   - Gerencia (menú lateral, con contraseña): promociones de horas (activar/desactivar, agregar equipos, marcar ventas). Inicio muestra el aviso "Promociones de horas".
    - Configuración compartida (1 documento "limpieza/config"): contraseñas, tema navideño, audio.
    - Accesorios: avisos con texto + fotos de baja calidad. El aviso sigue saliendo en rojo hasta marcar "Limpió".
        Registro por persona (día, hora, fotos enviadas, limpió / no limpió) liviano: sin fotos en Firebase para el historial.
@@ -36,6 +37,7 @@
     aviso: sv(`<path d="M5 17.5V11a7 7 0 0 1 14 0v6.5l1.5 1.5h-17z"/><path d="M10 21.5h4"/>`),
     foto: sv(`<rect x="3.5" y="5.5" width="17" height="14" rx="3"/><circle cx="12" cy="12.5" r="3.4"/><path d="M8.5 5.5l1.2-2h4.6l1.2 2"/>`),
     tema: sv(`<path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/><circle cx="12" cy="12" r="3.3"/>`),
+    ger: sv(`<path d="M3.5 12.5V5.5a2 2 0 0 1 2-2h7l8 8-9 9z"/><circle cx="8" cy="8" r="1.3"/>`),
     audio: sv(`<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>`)
   };
 
@@ -59,7 +61,7 @@
   .ml-i{ display:flex; align-items:center; gap:12px; width:100%; padding:11px 10px; margin-bottom:4px; border:0; border-radius:14px; background:transparent; color:inherit; font:inherit; font-size:17px; font-weight:600; text-align:left; }
   .ml-i:active{ background:color-mix(in srgb,var(--text,#000) 8%,transparent); }
   .ml-i .ml-c{ width:34px; height:34px; border-radius:11px; display:grid; place-items:center; color:#fff; flex:none; } .ml-i .ml-c svg{ width:20px; height:20px; }
-  .ml-c.a{ background:linear-gradient(135deg,#d6336c,#7048e8); } .ml-c.b{ background:linear-gradient(135deg,#3a4256,#1c2130); } .ml-c.c{ background:linear-gradient(135deg,#c47f35,#7d4a1c); } .ml-c.d{ background:linear-gradient(135deg,#c14577,#7e2a4f); }
+  .ml-c.a{ background:linear-gradient(135deg,#d6336c,#7048e8); } .ml-c.b{ background:linear-gradient(135deg,#3a4256,#1c2130); } .ml-c.c{ background:linear-gradient(135deg,#c47f35,#7d4a1c); } .ml-c.d{ background:linear-gradient(135deg,#c14577,#7e2a4f); } .ml-c.e{ background:linear-gradient(135deg,#ff9f0a,#c2410c); }
   .ml-sep{ height:1px; margin:8px 10px; background:var(--border,#e5e5ea); }
   #pwOv{ position:fixed; inset:0; z-index:100003; display:flex; align-items:center; justify-content:center; padding:20px; background:rgba(0,0,0,.45); }
   .pw-box{ width:100%; max-width:320px; padding:20px 18px 16px; border-radius:22px; background:var(--surface,#fff); color:var(--text,#111); box-shadow:0 20px 50px rgba(0,0,0,.35); }
@@ -150,7 +152,7 @@
   }
 
   /* ------------------------------ Configuración compartida ------------------------------ */
-  const cfg = () => Object.assign({ nav: true, aud: true, bodega: [], accesorios: [] }, jget(CFG_KEY, {}));
+  const cfg = () => Object.assign({ nav: true, aud: true, bodega: [], accesorios: [], gerencia: [] }, jget(CFG_KEY, {}));
   const avisarCfg = () => { try { window.dispatchEvent(new Event("ishop-config")); } catch (_) {} };
   function cfgSet(patch) {
     jset(CFG_KEY, Object.assign(jget(CFG_KEY, {}), patch)); avisarCfg();
@@ -170,7 +172,7 @@
   async function pedirClave(ok, destino) {
     if (!window.__ishopOK) window.__ishopOK = {};
     if (window.__ishopOK[destino]) { ok(); return; }
-    const titulo = destino === "admin" ? "Administración" : destino === "bodega" ? "Bodega" : "Accesorios";
+    const titulo = destino === "admin" ? "Administración" : destino === "bodega" ? "Bodega" : destino === "gerencia" ? "Gerencia" : "Accesorios";
     const ov = document.createElement("div"); ov.id = "pwOv";
     ov.innerHTML = `<div class="pw-box"><b>${titulo}</b><p>Escribe la contraseña para entrar.</p>
       <input class="pw-in" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" ${destino === "admin" ? 'inputmode="numeric" maxlength="12"' : ""} aria-label="Contraseña">
@@ -204,6 +206,7 @@
       <button type="button" class="ml-i" data-a="col"><span class="ml-c a">${IC.colores}</span>Colores</button>
       <button type="button" class="ml-i" data-a="bod"><span class="ml-c c">${IC.bodega}</span>Bodega</button>
       <button type="button" class="ml-i" data-a="acc"><span class="ml-c d">${IC.aviso}</span>Accesorios</button>
+      <button type="button" class="ml-i" data-a="ger"><span class="ml-c e">${IC.ger}</span>Gerencia</button>
       <div class="ml-sep"></div>
       <button type="button" class="ml-i" data-a="adm"><span class="ml-c b">${IC.admin}</span>Administración</button></aside>`;
     document.body.appendChild(ov);
@@ -214,6 +217,7 @@
     q("col").addEventListener("click", () => cerrar(() => navigate({ screen: "settings", title: "Colores" })));
     q("bod").addEventListener("click", () => cerrar(() => pedirClave(() => navigate({ screen: "bodega", title: "Bodega" }), "bodega")));
     q("acc").addEventListener("click", () => cerrar(() => pedirClave(() => navigate({ screen: "avisos", title: "Accesorios" }), "accesorios")));
+    q("ger").addEventListener("click", () => cerrar(() => pedirClave(() => abrirPromos("ger"), "gerencia")));
     q("adm").addEventListener("click", () => cerrar(() => pedirClave(() => navigate({ screen: "admin", title: "Administración" }), "admin")));
   };
 
@@ -224,13 +228,14 @@
     wrap.appendChild(dsRow({ icon: IC.users, jw: "blue", label: "Usuarios", sub: "Quién usa la app", onClick: () => { if (window.ishopAbrirUsuarios) window.ishopAbrirUsuarios(); } }));
     wrap.appendChild(dsRow({ icon: IC.bodega, jw: "amber", label: "Bodega", sub: "Contraseñas para entrar", onClick: () => navigate({ screen: "adminAcceso", target: "bodega", title: "Bodega" }) }));
     wrap.appendChild(dsRow({ icon: IC.aviso, jw: "rose", label: "Accesorios", sub: "Contraseñas para entrar", onClick: () => navigate({ screen: "adminAcceso", target: "accesorios", title: "Accesorios" }) }));
+    wrap.appendChild(dsRow({ icon: IC.ger, jw: "amber", label: "Gerencia", sub: "Contraseñas para entrar", onClick: () => navigate({ screen: "adminAcceso", target: "gerencia", title: "Gerencia" }) }));
     wrap.appendChild(dsRow({ icon: IC.tema, jw: "green", label: "Temas", sub: "Activar o desactivar", onClick: () => navigate({ screen: "adminTemas", title: "Temas" }) }));
     wrap.appendChild(dsRow({ icon: IC.audio, jw: "violet", label: "Audio", sub: "Activar o desactivar", onClick: () => navigate({ screen: "adminAudio", title: "Audio" }) }));
     return wrap;
   };
 
   window.buildAdminAcceso = function (target) {
-    const nom = target === "bodega" ? "Bodega" : "Accesorios";
+    const nom = target === "bodega" ? "Bodega" : target === "gerencia" ? "Gerencia" : "Accesorios";
     const wrap = document.createElement("div"); wrap.className = "ad-page";
     wrap.innerHTML = `<div class="ad-hero"><h2>${nom}</h2><p>Cualquiera de estas contraseñas deja entrar a ${nom} desde el menú. Pueden ser números o un nombre (ej. Maricarmen, Omar).</p></div><div class="pwl" id="pwl"></div>
       <div class="pwl-add"><input type="text" id="pwNew" placeholder="Nueva contraseña o nombre" autocomplete="off" autocapitalize="off"><button type="button" id="pwAdd">Agregar</button></div>
@@ -458,6 +463,188 @@
   window.addEventListener("load", () => setTimeout(iniciar, 800));
   document.addEventListener("visibilitychange", () => { if (!document.hidden) iniciar(); });
 
+  /* ------------------------------ Promociones de horas (Gerencia) ------------------------------
+     Se guarda DENTRO del documento de configuración que ya escucha cada teléfono (limpieza/config):
+     no agrega oyentes ni lecturas nuevas; solo se escribe cuando gerencia o un asesor cambia algo.
+       promos  = texto JSON con la lista de equipos (activar/desactivar, precios, piezas…)
+       promoV  = mapa de ventas { id: {m: equipo, a: asesor, ac: 1 si con AppleCare+, ts, x: 1 si se canceló} } */
+  const PROMOS_SEED = [
+    { id: "p1", cod: "195950080711", modelo: "iMac M4 Nanotexturizado", color: "Silver", ram: "16 GB", alm: "256 GB", pn: 42999, pp: 30999.30, pz: 1, est: "Open Box", nota: "", on: true },
+    { id: "p2", cod: "195949080623", modelo: "Mac mini M4", color: "", ram: "16 GB", alm: "512 GB", pn: 23999, pp: 16799.30, pz: 2, est: "1 Open Box · 1 Nuevo", nota: "", on: true },
+    { id: "p3", cod: "195949056185", modelo: "Mac Studio M4 Max", color: "", ram: "36 GB", alm: "512 GB", pn: 57999, pp: 40599.30, pz: 1, est: "Open Box", nota: "", on: true },
+    { id: "p4", cod: "195951415543", modelo: "iPhone 18 Pro", color: "Negro", ram: "", alm: "512 GB", pn: 34999, pp: 24499.30, pz: 1, est: "Open Box", nota: "Equipo abierto", on: true },
+  ];
+  const promosLeer = () => { try { const a = JSON.parse(cfg().promos); if (Array.isArray(a)) return a; } catch (_) {} return PROMOS_SEED.map(p => Object.assign({}, p)); };
+  const promosGuardar = a => cfgSet({ promos: JSON.stringify(a) });
+  const ventasLeer = () => { const v = cfg().promoV; return v && typeof v === "object" ? v : {}; };
+  function ventaSet(id, obj) {   // parche anidado: solo viaja esta venta, no se pisan las de otros asesores
+    const c = jget(CFG_KEY, {}); c.promoV = Object.assign({}, c.promoV, { [id]: obj }); jset(CFG_KEY, c); avisarCfg();
+    if (typeof window.ishopLimSet === "function") conTiempo(window.ishopLimSet("config", { promoV: { [id]: obj } }), 9000).catch(e => { alert("No se pudo guardar para todos (" + ((e && (e.code || e.message)) || "error") + ")."); });
+    else alert("Sin conexión con Firebase: el cambio quedó solo en este equipo.");
+  }
+  const dinero = n => { n = Number(n) || 0; return "$" + n.toLocaleString("es-MX", { minimumFractionDigits: Math.round(n * 100) % 100 ? 2 : 0, maximumFractionDigits: 2 }); };
+  const vendidas = (p, v) => Object.values(v).filter(x => x && x.m === p.id && !x.x).length;
+  const dispon = (p, v) => Math.max(0, (+p.pz || 0) - vendidas(p, v));
+  const nomPromo = p => [p.modelo, p.color].filter(Boolean).join(" · ");
+  const detPromo = p => [p.ram && p.ram + " RAM", p.alm].filter(Boolean).join(" · ");
+  const horasDe = x => x.ac ? 2 : 1;
+  const mesIni = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1).getTime(); };
+
+  const cssP = `
+  .pr-host:empty{ display:none; }
+  .pr-ban{ position:relative; display:flex; align-items:center; gap:12px; width:100%; margin:0 0 12px; padding:13px 14px; border:0; border-radius:20px; color:#fff; font:inherit; text-align:left; background:linear-gradient(135deg,#ff9f0a,#e0561b); box-shadow:0 10px 24px rgba(224,86,27,.34), inset 0 1px 0 rgba(255,255,255,.3); }
+  .pr-ban:active{ transform:scale(.985); } .pr-ban .ic{ flex:none; width:38px; height:38px; border-radius:50%; background:#fff; color:#e0561b; display:grid; place-items:center; font-size:21px; }
+  .pr-ban .tx{ flex:1; min-width:0; } .pr-ban b{ display:block; font-size:17px; font-weight:800; } .pr-ban em{ display:block; font-style:normal; font-size:12.5px; opacity:.93; margin-top:1px; }
+  .pr-ban i{ width:9px; height:9px; border-right:2px solid #fff; border-bottom:2px solid #fff; transform:rotate(-45deg); opacity:.8; flex:none; }
+  #prOv,#prOv2{ position:fixed; inset:0; z-index:100001; display:flex; flex-direction:column; background:var(--bg,#f2f2f7); color:var(--text,#111); }
+  #prOv2{ z-index:100005; }
+  #prOv .top,#prOv2 .top{ display:flex; align-items:center; justify-content:space-between; padding:calc(env(safe-area-inset-top,0px) + 10px) 14px 10px; border-bottom:1px solid var(--border,#e5e5ea); } #prOv .top b,#prOv2 .top b{ font-size:17px; }
+  #prOv .top button,#prOv2 .top button{ border:0; background:none; color:var(--accent); font:inherit; font-size:16px; font-weight:600; padding:8px 4px; }
+  #prOv .body,#prOv2 .body{ flex:1; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:14px 14px calc(env(safe-area-inset-bottom,0px) + 30px); }
+  .pr-c{ margin-bottom:12px; padding:14px; border-radius:18px; background:var(--surface,#fff); border:1px solid var(--border,#e5e5ea); }
+  .pr-c.off{ opacity:.55; } .pr-c.ago{ opacity:.6; }
+  .pr-h{ display:flex; align-items:flex-start; gap:10px; } .pr-h .t{ flex:1; min-width:0; } .pr-h b{ display:block; font-size:18px; font-weight:750; } .pr-h small{ display:block; margin-top:2px; font-size:13px; color:var(--text-secondary); }
+  .pr-pr{ display:flex; align-items:baseline; flex-wrap:wrap; gap:8px; margin:10px 0 8px; } .pr-pr s{ font-size:15px; color:var(--text-secondary); } .pr-pr strong{ font-size:26px; font-weight:800; letter-spacing:-.02em; color:#e0561b; }
+  .pr-pr em{ font-style:normal; font-size:12px; font-weight:800; color:#fff; background:#e0561b; padding:2px 8px; border-radius:8px; }
+  .pr-m{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-size:14px; } .pr-chip{ padding:3px 10px; border-radius:10px; font-size:13px; font-weight:700; background:rgba(255,159,10,.18); color:#b86a00; }
+  .pr-nota{ margin-top:8px; font-size:13.5px; color:#c93400; font-weight:600; }
+  .pr-g{ margin-top:10px; padding:10px 12px; border-radius:12px; background:rgba(52,199,89,.14); color:#1f7a3a; font-size:14px; font-weight:700; line-height:1.35; }
+  .pr-bt{ display:flex; gap:8px; margin-top:12px; } .pr-bt button{ flex:1; padding:12px; border:0; border-radius:13px; font:inherit; font-size:15px; font-weight:700; background:rgba(120,120,128,.16); color:inherit; } .pr-bt .go{ background:var(--accent,#0071e3); color:#fff; } .pr-bt button:disabled{ opacity:.4; }
+  .pr-sec{ margin:20px 4px 8px; font-size:13px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:var(--text-secondary); }
+  .pr-v{ display:flex; align-items:center; gap:10px; padding:10px 12px; margin-bottom:6px; border-radius:14px; background:var(--surface,#fff); border:1px solid var(--border,#e5e5ea); font-size:14.5px; } .pr-v .t{ flex:1; min-width:0; } .pr-v small{ display:block; color:var(--text-secondary); font-size:12.5px; }
+  .pr-v button{ width:32px; height:32px; border:0; border-radius:50%; background:rgba(255,69,58,.14); color:#e5392e; font-size:15px; }
+  .pr-hr{ display:flex; justify-content:space-between; padding:10px 14px; margin-bottom:6px; border-radius:14px; background:var(--surface,#fff); border:1px solid var(--border,#e5e5ea); font-size:16px; } .pr-hr b{ color:#e0561b; }
+  .pr-f{ display:block; margin:12px 2px 5px; font-size:12.5px; font-weight:800; letter-spacing:.05em; text-transform:uppercase; color:var(--text-secondary); }
+  .pr-in{ width:100%; box-sizing:border-box; font:inherit; font-size:17px; padding:12px 14px; border:1px solid var(--border,#c7c7cc); border-radius:14px; background:var(--surface,#fff); color:var(--text); }
+  .pr-2{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .pr-as{ display:flex; flex-wrap:wrap; gap:8px; } .pr-as button{ padding:10px 14px; border:1px solid var(--border,#d1d1d6); border-radius:14px; background:var(--surface,#fff); color:var(--text); font:inherit; font-size:15.5px; font-weight:600; } .pr-as button.on{ background:var(--accent,#0071e3); border-color:var(--accent,#0071e3); color:#fff; }
+  .pr-ck{ display:flex; align-items:center; gap:10px; margin-top:14px; padding:12px 14px; border-radius:14px; background:var(--surface,#fff); border:1px solid var(--border,#e5e5ea); font-size:16px; font-weight:600; } .pr-ck input{ width:22px; height:22px; accent-color:#34c759; }
+  .pr-add{ width:100%; padding:14px; margin-bottom:12px; border:1px dashed var(--border,#c7c7cc); border-radius:16px; background:transparent; color:var(--accent); font:inherit; font-size:16px; font-weight:700; }
+  `;
+  const stP = document.createElement("style"); stP.textContent = cssP; document.head.appendChild(stP);
+
+  async function asesoresLista() {
+    const c = jget("ishop_pr_ases", null);
+    if (c && c.l && c.l.length && Date.now() - c.ts < 864e5) return c.l;   // se renueva 1 vez al día (evita lecturas)
+    try { const l = (await listarPersonas()).filter(p => !EXCLUIDOS.includes(p.k)); if (l.length) { jset("ishop_pr_ases", { ts: Date.now(), l }); return l; } } catch (_) {}
+    return (c && c.l) || [];
+  }
+
+  function hoja(titulo, cuerpo) {   // segunda capa (formularios)
+    const o = document.createElement("div"); o.id = "prOv2";
+    o.innerHTML = `<div class="top"><b></b><button type="button" class="x">Cancelar</button></div><div class="body"></div>`;
+    o.querySelector("b").textContent = titulo; o.querySelector(".body").appendChild(cuerpo);
+    o.querySelector(".x").addEventListener("click", () => o.remove());
+    document.body.appendChild(o); return o;
+  }
+
+  /* --- Marcar venta: asesor + con/sin AppleCare+ --- */
+  function abrirVenta(p) {
+    const b = document.createElement("div");
+    b.innerHTML = `<div class="pr-c"><div class="pr-h"><div class="t"><b></b><small></small></div></div></div>
+      <label class="pr-f">¿Quién lo vendió?</label><div class="pr-as"></div>
+      <label class="pr-ck"><input type="checkbox" id="prAc"><span>Se vendió con AppleCare+ <small style="font-weight:500;color:var(--text-secondary)">(2 horas en vez de 1)</small></span></label>
+      <div class="pr-bt"><button type="button" class="go" disabled>Guardar venta</button></div>`;
+    b.querySelector(".pr-h b").textContent = nomPromo(p); b.querySelector(".pr-h small").textContent = dinero(p.pp);
+    let sel = null; const ases = b.querySelector(".pr-as"), go = b.querySelector(".go"), yo = claveDe(nombreApp());
+    const pinta = l => {
+      ases.innerHTML = "";
+      l.forEach(a => { const x = document.createElement("button"); x.type = "button"; x.textContent = a.n; if (sel === a.n || (sel === null && yo && a.k === yo)) { x.classList.add("on"); sel = a.n; go.disabled = false; } x.addEventListener("click", () => { sel = a.n; ases.querySelectorAll("button").forEach(z => z.classList.toggle("on", z === x)); go.disabled = false; }); ases.appendChild(x); });
+      if (!l.length) ases.innerHTML = `<input class="pr-in" id="prNom" placeholder="Escribe el nombre del asesor" autocomplete="off">`;
+    };
+    pinta(jget("ishop_pr_ases", { l: [] }).l || []);
+    asesoresLista().then(l => { if (b.isConnected) pinta(l); });
+    b.addEventListener("input", e => { if (e.target.id === "prNom") { sel = e.target.value.trim(); go.disabled = !sel; } });
+    const o = hoja("Marcar venta", b);
+    go.addEventListener("click", () => {
+      if (!sel) return;
+      if (dispon(p, ventasLeer()) <= 0 && !confirm("Ya no quedan piezas disponibles de este equipo. ¿Marcar la venta de todos modos?")) return;
+      ventaSet("v" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), { m: p.id, a: sel, ac: b.querySelector("#prAc").checked ? 1 : 0, ts: Date.now() });
+      o.remove(); pintarPromoOv();
+    });
+  }
+
+  /* --- Gerencia: alta / edición de un equipo --- */
+  function abrirForm(p) {
+    const nuevo = !p; p = p || { id: "p" + Date.now().toString(36), cod: "", modelo: "", color: "", ram: "", alm: "", pn: "", pp: "", pz: 1, est: "Open Box", nota: "", on: true };
+    const b = document.createElement("div"), campo = (id, lbl, val, extra) => `<label class="pr-f" for="${id}">${lbl}</label><input class="pr-in" id="${id}" value="${esc(val == null ? "" : val)}" autocomplete="off" ${extra || ""}>`;
+    b.innerHTML = `${campo("fCod", "Código (12 dígitos)", p.cod, 'inputmode="numeric"')}<div id="fHint" class="ad-note" style="margin:4px 2px 0"></div>
+      ${campo("fMod", "Modelo", p.modelo)}${campo("fCol", "Color (opcional)", p.color)}
+      <div class="pr-2"><div>${campo("fRam", "Memoria RAM", p.ram, 'placeholder="16 GB"')}</div><div>${campo("fAlm", "Almacenamiento", p.alm, 'placeholder="512 GB"')}</div></div>
+      <div class="pr-2"><div>${campo("fPn", "Costo normal", p.pn, 'inputmode="decimal"')}</div><div>${campo("fPp", "Costo con promoción", p.pp, 'inputmode="decimal"')}</div></div>
+      <div class="pr-2"><div>${campo("fPz", "Piezas disponibles", p.pz, 'inputmode="numeric"')}</div><div>${campo("fEst", "Estado", p.est, 'placeholder="Open Box / Nuevo"')}</div></div>
+      ${campo("fNota", "Defecto o detalle (opcional)", p.nota)}
+      <div class="pr-bt"><button type="button" class="go">Guardar</button></div>
+      ${nuevo ? "" : `<div class="pr-bt"><button type="button" class="del" style="color:#e5392e">Quitar este equipo</button></div>`}`;
+    const q = s => b.querySelector(s), num = s => { const n = parseFloat(String(q(s).value).replace(/[^0-9.]/g, "")); return isNaN(n) ? 0 : n; };
+    q("#fCod").addEventListener("input", () => {   // autollenado desde los datos de la app (escáner)
+      const c = q("#fCod").value.replace(/\D/g, ""); if (c.length !== 12) { q("#fHint").textContent = ""; return; }
+      let d = null; try { d = typeof ESCANER_DATA !== "undefined" && ESCANER_DATA ? ESCANER_DATA[c] : null; } catch (_) {}
+      if (d) { q("#fMod").value = d.modelo || q("#fMod").value; q("#fCol").value = d.color || ""; const cap = String(d.capacidad || ""); q("#fAlm").value = /^\d+$/.test(cap) ? cap + " GB" : cap.replace(/gb/i, "GB"); q("#fHint").textContent = "✓ Encontrado en los datos de la app."; }
+      else q("#fHint").textContent = "No está en los datos de la app: llena los campos a mano.";
+    });
+    const o = hoja(nuevo ? "Agregar equipo" : "Editar equipo", b);
+    q(".go").addEventListener("click", () => {
+      const m = q("#fMod").value.trim(); if (!m) { alert("Escribe el modelo."); return; }
+      const e = Object.assign({}, p, { cod: q("#fCod").value.replace(/\D/g, ""), modelo: m, color: q("#fCol").value.trim(), ram: q("#fRam").value.trim(), alm: q("#fAlm").value.trim(), pn: num("#fPn"), pp: num("#fPp"), pz: Math.max(0, Math.round(num("#fPz"))), est: q("#fEst").value.trim(), nota: q("#fNota").value.trim() });
+      const l = promosLeer(), i = l.findIndex(x => x.id === p.id); if (i >= 0) l[i] = e; else l.push(e);
+      promosGuardar(l); o.remove(); pintarPromoOv();
+    });
+    const del = q(".del"); if (del) del.addEventListener("click", () => { if (!confirm("¿Quitar este equipo de la lista?")) return; promosGuardar(promosLeer().filter(x => x.id !== p.id)); o.remove(); pintarPromoOv(); });
+  }
+
+  /* --- Pantalla de promociones (ver = todos · ger = Gerencia con activar/editar/agregar) --- */
+  let prModo = "ver";
+  function pintarPromoOv() {
+    const ov = document.getElementById("prOv"); if (!ov) return;
+    const body = ov.querySelector(".body"), y = body.scrollTop, ger = prModo === "ger", v = ventasLeer();
+    const lista = promosLeer().filter(p => ger || p.on);
+    const ini = mesIni(), vs = Object.entries(v).filter(([, x]) => x && !x.x && x.ts >= ini).sort((a, b) => b[1].ts - a[1].ts), tally = {};
+    vs.forEach(([, x]) => { tally[x.a] = (tally[x.a] || 0) + horasDe(x); });
+    const nombre = id => { const p = promosLeer().find(z => z.id === id); return p ? nomPromo(p) : "Equipo"; };
+    body.innerHTML = `${ger ? `<button type="button" class="pr-add" data-add="1">＋ Agregar equipo</button>` : ""}
+      ${lista.length ? "" : `<div class="av-empty">No hay promociones activas por ahora.</div>`}
+      ${lista.map(p => { const d = dispon(p, v), pc = p.pn > 0 && p.pp > 0 ? Math.round((1 - p.pp / p.pn) * 100) : 0;
+        return `<div class="pr-c ${p.on ? "" : "off"} ${d <= 0 ? "ago" : ""}"><div class="pr-h"><div class="t"><b>${esc(nomPromo(p))}</b><small>${esc(detPromo(p))}${p.cod ? " · " + esc(p.cod) : ""}</small></div>
+          ${ger ? `<label class="sw"><input type="checkbox" data-on="${esc(p.id)}" ${p.on ? "checked" : ""}><i></i></label>` : ""}</div>
+          <div class="pr-pr"><s>${dinero(p.pn)}</s><strong>${dinero(p.pp)}</strong>${pc ? `<em>−${pc}%</em>` : ""}</div>
+          <div class="pr-m">${p.est ? `<span class="pr-chip">${esc(p.est)}</span>` : ""}<span>${d > 0 ? `Quedan <b>${d}</b> de ${+p.pz || 0}` : "<b>Agotado</b>"}</span></div>
+          ${p.nota ? `<div class="pr-nota">${esc(p.nota)}</div>` : ""}
+          <div class="pr-g">🎁 Premio: <b>1 hora</b> si lo vendes solo · <b>2 horas</b> si lo vendes con AppleCare+</div>
+          <div class="pr-bt"><button type="button" class="go" data-vend="${esc(p.id)}" ${d <= 0 ? "disabled" : ""}>Marcar venta</button>${ger ? `<button type="button" data-edit="${esc(p.id)}">Editar</button>` : ""}</div></div>`; }).join("")}
+      <div class="pr-sec">Horas ganadas este mes</div>
+      ${Object.keys(tally).length ? Object.entries(tally).sort((a, b) => b[1] - a[1]).map(([a, h]) => `<div class="pr-hr"><span>${esc(a)}</span><b>${h} h</b></div>`).join("") : `<div class="av-empty" style="padding:8px">Aún no hay ventas marcadas.</div>`}
+      <div class="pr-sec">Ventas marcadas</div>
+      ${vs.length ? vs.slice(0, 40).map(([id, x]) => `<div class="pr-v"><div class="t"><b>${esc(x.a)}</b> · ${horasDe(x)} h${x.ac ? " (con AppleCare+)" : ""}<small>${esc(nombre(x.m))} · ${esc(fmtFecha(x.ts))}</small></div><button type="button" data-undo="${esc(id)}" aria-label="Cancelar venta">✕</button></div>`).join("") : `<div class="av-empty" style="padding:8px">Sin ventas este mes.</div>`}`;
+    body.scrollTop = y;
+  }
+  function abrirPromos(modo) {
+    prModo = modo; let ov = document.getElementById("prOv"); if (ov) ov.remove();
+    ov = document.createElement("div"); ov.id = "prOv";
+    ov.innerHTML = `<div class="top"><b>${modo === "ger" ? "Gerencia" : "Promociones de horas"}</b><button type="button" class="x">Cerrar</button></div><div class="body"></div>`;
+    document.body.appendChild(ov);
+    ov.querySelector(".x").addEventListener("click", () => { ov.remove(); pintarPromoBanner(); });
+    ov.addEventListener("click", e => {
+      const t = e.target; let b;
+      if (t.closest("[data-add]")) abrirForm(null);
+      else if ((b = t.closest("[data-vend]"))) { const p = promosLeer().find(x => x.id === b.dataset.vend); if (p) abrirVenta(p); }
+      else if ((b = t.closest("[data-edit]"))) { const p = promosLeer().find(x => x.id === b.dataset.edit); if (p) abrirForm(p); }
+      else if ((b = t.closest("[data-undo]"))) { const x = ventasLeer()[b.dataset.undo]; if (x && confirm("¿Cancelar la venta de " + x.a + "?")) { ventaSet(b.dataset.undo, Object.assign({}, x, { x: 1 })); pintarPromoOv(); } }
+    });
+    ov.addEventListener("change", e => { const c = e.target.closest("[data-on]"); if (!c) return; promosGuardar(promosLeer().map(p => p.id === c.dataset.on ? Object.assign({}, p, { on: c.checked }) : p)); pintarPromoOv(); });
+    pintarPromoOv();
+  }
+  window.addEventListener("ishop-config", () => { pintarPromoBanner(); if (document.getElementById("prOv") && !document.getElementById("prOv2")) pintarPromoOv(); });
+
+  function pintarPromoBanner(solo) {
+    (solo ? [solo] : Array.from(document.querySelectorAll(".pr-host"))).forEach(h => {
+      h.innerHTML = ""; const v = ventasLeer(), act = promosLeer().filter(p => p.on && dispon(p, v) > 0); if (!act.length) return;
+      const b = document.createElement("button"); b.type = "button"; b.className = "pr-ban";
+      b.innerHTML = `<span class="ic">⏱</span><span class="tx"><b>Promociones de horas</b><em>${act.length} ${act.length === 1 ? "equipo" : "equipos"} · gana 1 h (2 h con AppleCare+)</em></span><i></i>`;
+      b.addEventListener("click", () => abrirPromos("ver")); h.appendChild(b);
+    });
+  }
+
   /* ------------------------------ Inicio: aviso rojo + mueble de limpieza ------------------------------ */
   async function pintarMueble(host) {
     try {
@@ -472,8 +659,9 @@
     const w = document.createElement("div"); w.className = "hm-top";
     const av = document.createElement("div"); av.className = "av-host";
     const mu = document.createElement("div"); mu.className = "mu-host";
-    w.append(av, mu);
-    iniciar(); pintarBanner(av); pintarMueble(mu);
+    const pr = document.createElement("div"); pr.className = "pr-host";
+    w.append(av, mu, pr);
+    iniciar(); pintarBanner(av); pintarMueble(mu); pintarPromoBanner(pr);
     return w;
   };
 
