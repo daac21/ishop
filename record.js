@@ -104,9 +104,7 @@
     let day = new Date().getDay();
 
     wrap.innerHTML = `
-      <button class="rc-team" type="button" style="display:flex;align-items:center;justify-content:space-between;width:100%;margin:0 0 12px;padding:14px 16px;border:1px solid rgba(217,184,108,.45);background:rgba(217,184,108,.10);color:inherit;border-radius:16px;font:inherit;font-size:16px;font-weight:650;text-align:left">
-        <span>Récord del equipo<small style="display:block;font-size:12.5px;font-weight:500;opacity:.65;margin-top:2px">Tabla de todos · se actualiza sola</small></span><span style="font-size:22px;opacity:.6">›</span>
-      </button>
+      <button class="rc-team" type="button" style="display:block;width:100%;margin:0 0 12px;padding:16px;border:none;background:linear-gradient(135deg,#f0be48,#c98f1e);color:#1a1405;border-radius:16px;font:inherit;font-size:17px;font-weight:800;letter-spacing:.06em;text-align:center;box-shadow:0 8px 20px rgba(201,143,30,.32), inset 0 1px 0 rgba(255,255,255,.35)">RÉCORD DEL EQUIPO</button>
       <div class="rc-week">
         <button class="rc-arrow" data-w="-1" aria-label="Semana anterior">‹</button>
         <div class="rc-weeklabel"><strong class="rc-lbl"></strong><span class="rc-sub"></span></div>
@@ -227,24 +225,42 @@
   };
 
   /* =====================================================================
-     Récord del equipo — datos de GERENCIA (hoja de Google) dentro de la app.
-     · Ranking como la primera pantalla; cada persona = una pestaña con su tabla.
-     · "Comparar": lo que gerencia tiene de ti vs. lo que tú anotas aquí (solo lectura:
-       NUNCA modifica ni borra lo que anotaste).
+     Récord del equipo — datos de GERENCIA (hoja de Google), solo lectura.
+     · Todos ven los puntos del ranking; SOLO tu propio nombre abre tu detalle y comparación.
+     · Comparación: solo días ya cerrados (gerencia sube el día anterior); hoy no entra.
+     · % Servicios: metas semanales calculadas con lo que TÚ anotas en Récord (se reinicia cada semana).
+     · Una sola lectura de la hoja por visita y solo si la copia guardada tiene más de 1 hora.
+       Nunca escribe ni modifica lo que anotas.
      ===================================================================== */
-  const SHEET_HTML = "https://docs.google.com/spreadsheets/d/1IZ-agdDv36efr-7rDDvY7bbEHT_srJfb7Tx_NlffbPo/htmlview";
   const SHEET_ID_REAL = "1IZ-agdDv36efr-7rDDvY7bbEHT_srJfb7Tx_NlffbPo";
+  const SHEET_HTML = "https://docs.google.com/spreadsheets/d/" + SHEET_ID_REAL + "/htmlview";
   const CSV_CACHE = "ishop_record_gerencia_csv_v1";
-  const YO_KEY = "ishop_record_yo_v1";
+  const CACHE_MIN = 60;   // minutos que dura la copia antes de volver a leer la hoja
+  const EXCLUIDOS = ["mari gonzalez", "fernando acuna"];
 
   const CONCEPTOS = ["mac", "accesorio para mac", "applecare mac", "ipad", "accesorio para ipad", "applecare ipad", "iphone", "accesorio para iphone",
     "applecare ios", "switch up ios", "iphone for life", "buyback", "watch (todas las series)", "accesorio para watch", "applecare watch",
     "for life (watch, ipad, mac)", "asesorias", "bocinas o audifonos (n/a airpods)", "airpods alambricos, inalambricos y pro", "applecare airpods, homepod y apple tv"];
-  // id del récord local -> posición del concepto en la hoja de gerencia
   const MAPA = { "mac": 0, "acc-mac": 1, "ac-mac": 2, "ipad": 3, "acc-ipad": 4, "ac-ipad": 5, "iphone": 6, "acc-iphone": 7, "ac-ios": 8, "switch": 9,
     "flg-iphone": 10, "buyback": 11, "watch": 12, "acc-watch": 13, "ac-watch": 14, "flg-mac": 15, "flg-ipad": 15, "flg-watch": 15,
     "asesorias": 16, "bocinas": 17, "airpods": 18, "ac-airpods": 19 };
-  const PRINCIPALES = [["Mac", 0], ["iPad", 3], ["iPhone", 6], ["Buyback", 11], ["Watch", 12]];
+
+  // Metas semanales (imagen de gerencia). Porcentajes: sobre las piezas vendidas de su equipo base.
+  const METAS_PCT = [
+    { n: "AC+ iPhone", num: ["ac-ios"], den: ["iphone"], p: .5, base: "iPhones", u: "AC+" },
+    { n: "Switch Up!", num: ["switch"], den: ["iphone"], p: .25, base: "iPhones", u: "Switch Up" },
+    { n: "iPhone For Life", num: ["flg-iphone"], den: ["iphone"], p: .2, base: "iPhones", u: "For Life" },
+    { n: "Trade In", num: ["buyback"], den: ["iphone"], p: .1, base: "iPhones", u: "Trade In" },
+    { n: "AC+ Mac", num: ["ac-mac"], den: ["mac"], p: .5, base: "Macs", u: "AC+" },
+    { n: "AC+ iPad", num: ["ac-ipad"], den: ["ipad"], p: .5, base: "iPads", u: "AC+", exc: "ge" },
+    { n: "AC+ Watch", num: ["ac-watch"], den: ["watch"], p: .5, base: "Watch", u: "AC+" },
+    { n: "For Life (Mac, iPad, Watch)", num: ["flg-mac", "flg-ipad", "flg-watch"], den: ["mac", "ipad", "watch"], p: .2, base: "equipos (Mac, iPad, Watch)", u: "For Life" },
+    { n: "AC+ AirPods", num: ["ac-airpods"], den: ["airpods"], p: .5, base: "AirPods", u: "AC+" },
+  ];
+  const METAS_CNT = [
+    { n: "iPhone", ids: ["iphone"], min: 20, exc: 23 }, { n: "Mac", ids: ["mac"], min: 3, exc: 5 }, { n: "iPad", ids: ["ipad"], min: 6, exc: 8 },
+    { n: "Watch", ids: ["watch"], min: 6, exc: 7 }, { n: "Asesorías", ids: ["asesorias"], min: 2, exc: 3 }, { n: "AirPods", ids: ["airpods"], min: 6, exc: 8 },
+  ];
 
   const norm = s => String(s == null ? "" : s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -264,7 +280,6 @@
     return rows;
   }
 
-  // Convierte la hoja (CSV) en { semana, personas:[{nombre, filas:[{c,idx,pp,d[7],suma,pts}], total, dia[7]}] }
   function parseGerencia(csv) {
     const rows = parseCSV(csv);
     let semana = "";
@@ -274,7 +289,7 @@
       const r = rows[i];
       if (norm(r[3]) !== "mac" || !/^\d/.test(String(r[4] || "")) || !String(r[2] || "").trim()) continue;
       const nombre = String(r[2]).trim();
-      if (/nombre asesor/i.test(nombre) || /^n\/a$/i.test(nombre)) continue;
+      if (/nombre asesor/i.test(nombre) || /^n\/a$/i.test(nombre) || EXCLUIDOS.indexOf(norm(nombre)) >= 0) continue;
       const filas = [];
       for (let k = i; k < rows.length && String(rows[k][3] || "").trim(); k++) {
         const x = rows[k], nm = norm(x[3]);
@@ -310,57 +325,54 @@
     throw ultimo || new Error("error");
   }
 
+  // ¿Quién soy? Se deduce del nombre de Ajustes (con apodos). Solo ese nombre abre detalle.
   function miNombre() { try { return String((typeof ishopAjustes === "function" ? ishopAjustes().nombre : JSON.parse(localStorage.getItem("ishop_ajustes") || "{}").nombre) || "").trim(); } catch (e) { return ""; } }
-  function esYo(nombre) {
-    let yo = ""; try { yo = localStorage.getItem(YO_KEY) || ""; } catch (e) {}
-    if (yo) return norm(yo) === norm(nombre);
-    const a = norm(miNombre()), b = norm(nombre);
-    if (!a) return false;
-    if (a === b) return true;
-    const pa = a.split(" "), pb = b.split(" ");
-    return pa.length > 1 && pb.length > 1 ? (pa[0] === pb[0] && pa[1] === pb[1]) : false;
-  }
-  function yoPorPrimerNombre(personas) {
-    let yo = ""; try { yo = localStorage.getItem(YO_KEY) || ""; } catch (e) {}
-    if (yo) return;
-    const a = norm(miNombre()).split(" ")[0]; if (!a) return;
-    const c = personas.filter(p => norm(p.nombre).split(" ")[0] === a);
-    if (c.length === 1) { try { localStorage.setItem(YO_KEY, c[0].nombre); } catch (e) {} }
+  const APODOS = { lalo: "eduardo", dani: "daniel", ceci: "cecilia", montse: "montserrat", chucho: "jesus", kolaz: "@cc", kolitaz: "@cc", koli: "@cc" };
+  function miClaveSheet(personas) {
+    const t = norm(miNombre()).split(" ").filter(Boolean);
+    if (!t.length) return null;
+    let k = t[0];
+    if (k === "carlos" && t[1]) { if (t[1][0] === "c") k = "@cc"; else if (t[1][0] === "p") k = "@cp"; }
+    if (APODOS[k]) k = APODOS[k];
+    const cand = personas.filter(p => {
+      const pn = norm(p.nombre).split(" ");
+      if (k === "@cc") return pn[0] === "carlos" && pn[1] && pn[1][0] === "c";
+      if (k === "@cp") return pn[0] === "carlos" && pn[1] && pn[1][0] === "p";
+      if (norm(p.nombre) === t.join(" ")) return true;
+      return pn[0] === k;
+    });
+    return cand.length === 1 ? cand[0].nombre : null;
   }
 
-  // Lo que anotamos nosotros (solo lectura): concepto -> [7 días] de la semana actual
-  function localSemana() {
-    const log = load()[key(weekStart(0))] || [], m = {}; let pts = 0;
-    log.forEach(e => { const ci = MAPA[e.i]; pts += e.p || 0; if (ci == null) return; (m[ci] = m[ci] || [0, 0, 0, 0, 0, 0, 0])[e.d] += 1; });
-    return { m, pts };
+  // Lo anotado por mí (solo lectura): por producto y día de la semana actual
+  function localLog() { return load()[key(weekStart(0))] || []; }
+  function conteoLocal(hastaDia) {   // hastaDia: solo días < hastaDia (para comparar); undefined = todos
+    const c = {};
+    localLog().forEach(e => { if (hastaDia !== undefined && e.d >= hastaDia) return; (c[e.i] = c[e.i] || [0, 0, 0, 0, 0, 0, 0])[e.d] += 1; });
+    return c;
   }
+  const suma = (c, ids) => ids.reduce((a, id) => a + (c[id] ? c[id].reduce((x, y) => x + y, 0) : 0), 0);
 
   const css2 = `
   .rq{ min-height:100%; background:#0b0b0d; color:#f4f4f6; padding:14px 14px calc(var(--safe-bottom,0px) + 96px); font-family:-apple-system,system-ui,sans-serif; position:relative; }
   .rq h2{ margin:2px 0 4px; font-size:30px; font-weight:750; letter-spacing:-.02em; }
-  .rq-live{ display:flex; align-items:center; gap:7px; font-size:14px; font-weight:600; color:#32d74b; margin-bottom:14px; }
+  .rq-live{ display:flex; align-items:center; gap:7px; font-size:13.5px; font-weight:600; color:#8a8a92; margin-bottom:14px; }
   .rq-live.off{ color:#ff9f0a; } .rq-live.err{ color:#ff6961; }
-  .rq-live i{ width:10px; height:10px; border-radius:50%; background:currentColor; box-shadow:0 0 0 4px color-mix(in srgb,currentColor 25%, transparent); }
   .rq-seg{ display:flex; gap:8px; margin-bottom:16px; }
   .rq-seg button{ flex:1; padding:12px 0; border:none; border-radius:14px; font:inherit; font-size:16px; font-weight:650; background:#1b1b1f; color:#9a9aa2; }
   .rq-seg button.on{ background:#e8b43c; color:#1a1405; }
   .rq-lbl{ font-size:12px; font-weight:700; letter-spacing:.14em; color:#8a8a92; margin:0 2px 8px; }
   .rq-card{ display:flex; align-items:center; gap:12px; width:100%; text-align:left; padding:14px; margin-bottom:10px; border-radius:20px; background:#151518; border:1px solid #232328; color:inherit; font:inherit; }
-  .rq-card.me{ border-color:rgba(232,180,60,.6); }
-  .rq-card:active{ transform:scale(.985); }
+  .rq-card.me{ border-color:rgba(232,180,60,.6); cursor:pointer; } .rq-card.me:active{ transform:scale(.985); }
   .rq-av{ flex:none; width:48px; height:48px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:20px; font-weight:750; color:#fff; }
   .rq-mid{ flex:1; min-width:0; }
-  .rq-nm{ font-size:18px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .rq-nm{ font-size:18px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-bottom:8px; }
   .rq-nm em{ font-style:normal; font-size:11px; font-weight:750; color:#1a1405; background:#e8b43c; padding:2px 7px; border-radius:8px; margin-left:6px; vertical-align:2px; }
-  .rq-sub{ font-size:14px; color:#8a8a92; margin:2px 0 8px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .rq-bar{ height:7px; border-radius:4px; background:#26262b; overflow:hidden; } .rq-bar b{ display:block; height:100%; border-radius:4px; }
+  .rq-bar{ height:8px; border-radius:4px; background:#26262b; overflow:hidden; } .rq-bar b{ display:block; height:100%; border-radius:4px; }
   .rq-pts{ flex:none; text-align:right; } .rq-pts strong{ display:block; font-size:30px; font-weight:750; letter-spacing:-.03em; line-height:1; }
   .rq-pts span{ font-size:13px; color:#8a8a92; }
+  .rq-hint{ font-size:12.5px; color:#8a8a92; margin:2px 4px 12px; text-align:center; }
   .rq-add{ position:sticky; bottom:calc(var(--safe-bottom,0px) + 10px); margin-top:14px; width:100%; padding:17px; border:none; border-radius:18px; font:inherit; font-size:17px; font-weight:750; color:#1a1405; background:linear-gradient(135deg,#f0be48,#c98f1e); box-shadow:0 10px 26px rgba(201,143,30,.35); }
-  .rq-tabs{ display:flex; gap:8px; overflow-x:auto; margin:0 -14px 14px; padding:0 14px 4px; scrollbar-width:none; }
-  .rq-tabs::-webkit-scrollbar{ display:none; }
-  .rq-tab{ flex:none; padding:9px 15px; border:none; border-radius:18px; font:inherit; font-size:14px; font-weight:650; background:#1b1b1f; color:#9a9aa2; white-space:nowrap; }
-  .rq-tab.on{ background:#e8b43c; color:#1a1405; }
   .rq-back{ border:none; background:none; color:#e8b43c; font:inherit; font-size:15px; font-weight:650; padding:0 0 10px; }
   .rq-hero{ display:grid; grid-template-columns:1.2fr 1fr; gap:10px; margin-bottom:14px; }
   .rq-hero div{ border-radius:18px; padding:12px 14px; background:linear-gradient(135deg,#5183e5,#4247d5); }
@@ -368,11 +380,11 @@
   .rq-hero small{ display:block; font-size:13px; opacity:.88; } .rq-hero b{ font-size:34px; font-weight:750; letter-spacing:-.03em; }
   .rq-scroll{ overflow-x:auto; border-radius:16px; border:1px solid #232328; background:#121215; }
   .rq-t{ border-collapse:collapse; width:100%; min-width:560px; font-size:13.5px; }
-  .rq-t th{ padding:9px 6px; font-size:11.5px; font-weight:700; color:#8a8a92; text-align:center; background:#18181c; position:sticky; top:0; }
+  .rq-t th{ padding:9px 6px; font-size:11.5px; font-weight:700; color:#8a8a92; text-align:center; background:#18181c; }
   .rq-t td{ padding:8px 6px; text-align:center; border-top:1px solid #1e1e23; color:#d8d8de; }
   .rq-t td:first-child,.rq-t th:first-child{ text-align:left; padding-left:12px; position:sticky; left:0; background:#121215; min-width:150px; font-weight:600; }
   .rq-t th:first-child{ background:#18181c; }
-  .rq-t td.z{ color:#3d3d44; } .rq-t td.s{ font-weight:700; color:#fff; } .rq-t td.hoy,.rq-t th.hoy{ background:rgba(232,180,60,.13); }
+  .rq-t td.z{ color:#3d3d44; } .rq-t td.s{ font-weight:700; color:#fff; }
   .rq-t tr.tot td{ font-weight:750; color:#e8b43c; background:#18181c; }
   .rq-cmp{ margin-top:18px; padding:14px; border-radius:18px; background:#151518; border:1px solid #232328; }
   .rq-cmp h3{ margin:0 0 4px; font-size:17px; } .rq-cmp p{ margin:0 0 10px; font-size:13.5px; color:#8a8a92; }
@@ -384,12 +396,18 @@
   .rq-btn{ border:none; border-radius:12px; padding:11px 14px; font:inherit; font-size:14px; font-weight:650; background:#26262b; color:#f4f4f6; margin-top:8px; }
   .rq-msg{ padding:18px; border-radius:16px; background:#151518; color:#c9c9d0; font-size:14.5px; line-height:1.45; }
   .rq-frame{ position:absolute; left:0; right:0; top:0; bottom:0; width:100%; height:100%; border:0; background:#000; }
+  .rq-meta{ padding:14px; margin-bottom:10px; border-radius:18px; background:#151518; border:1px solid #232328; }
+  .rq-mh{ display:flex; justify-content:space-between; align-items:baseline; gap:8px; margin-bottom:9px; }
+  .rq-mh strong{ font-size:16.5px; } .rq-mh span{ font-size:14px; color:#c9c9d0; font-weight:650; }
+  .rq-mt{ margin-top:8px; font-size:13.5px; color:#a9a9b2; line-height:1.35; } .rq-mt b{ color:#f4f4f6; }
+  .rq-sec{ font-size:13px; font-weight:750; letter-spacing:.12em; color:#e8b43c; margin:18px 2px 8px; }
   `;
   const st2 = document.createElement("style"); st2.textContent = css2; document.head.appendChild(st2);
 
   const COLORES = ["#6c5ce7", "#d63384", "#2a9d8f", "#c9822b", "#4a6cf7", "#e0245e", "#1fa86a", "#8b5cf6", "#d97706", "#0ea5e9"];
   const colorDe = n => { let h = 0; for (const c of n) h = (h * 31 + c.charCodeAt(0)) >>> 0; return COLORES[h % COLORES.length]; };
-  const hace = ts => { const m = Math.max(0, Math.round((Date.now() - ts) / 60000)); return m < 1 ? "hace un momento" : m < 60 ? "hace " + m + " min" : "hace " + Math.round(m / 60) + " h"; };
+  const hace = ts => { const m = Math.max(0, Math.round((Date.now() - ts) / 60000)); return m < 1 ? "hace un momento" : m < 60 ? "hace " + m + " min" : m < 1440 ? "hace " + Math.round(m / 60) + " h" : "hace " + Math.round(m / 1440) + " d"; };
+  const VERDE = "#32d74b", AMAR = "#e8b43c", ROJO = "#ff5a4d";
 
   window.buildRecordEquipo = function buildRecordEquipo() {
     const wrap = document.createElement("div");
@@ -397,78 +415,103 @@
     let datos = null, ts = 0, estado = "carga", modo = "sem", sel = null, original = false;
 
     function cargarCache() {
-      try { const c = JSON.parse(localStorage.getItem(CSV_CACHE) || "null"); if (c && c.csv) { datos = parseGerencia(c.csv); ts = c.ts || 0; estado = "cache"; yoPorPrimerNombre(datos.personas); } } catch (e) {}
+      try { const c = JSON.parse(localStorage.getItem(CSV_CACHE) || "null"); if (c && c.csv) { datos = parseGerencia(c.csv); ts = c.ts || 0; estado = "cache"; } } catch (e) {}
     }
     async function refrescar() {
       try {
         const csv = await bajarCSV();
         datos = parseGerencia(csv); ts = Date.now(); estado = "ok";
         try { localStorage.setItem(CSV_CACHE, JSON.stringify({ csv, ts })); } catch (e) {}
-        yoPorPrimerNombre(datos.personas);
       } catch (e) { estado = datos ? "cache" : "error"; }
       pintar();
     }
-
-    function resumen(p) {
-      const r = PRINCIPALES.map(([n, i]) => [n, (p.filas.find(f => f.idx === i) || { suma: 0 }).suma]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 3);
-      return r.length ? r.map(x => x[0] + " " + x[1]).join(" · ") : "Sin ventas todavía";
-    }
     function estadoHTML() {
-      if (estado === "ok") return `<div class="rq-live"><i></i>En vivo · actualizado ${hace(ts)}</div>`;
-      if (estado === "cache") return `<div class="rq-live off"><i></i>Sin conexión con gerencia · datos de ${ts ? hace(ts) : "antes"}</div>`;
-      if (estado === "error") return `<div class="rq-live err"><i></i>No se pudo leer la hoja de gerencia</div>`;
-      return `<div class="rq-live off"><i></i>Cargando…</div>`;
+      if (estado === "ok" || (estado === "cache" && ts && Date.now() - ts < CACHE_MIN * 60000)) return `<div class="rq-live">Datos de gerencia · actualizados ${hace(ts)}</div>`;
+      if (estado === "cache") return `<div class="rq-live off">Datos de gerencia de ${ts ? hace(ts) : "antes"} (sin conexión)</div>`;
+      if (estado === "error") return `<div class="rq-live err">No se pudo leer la hoja de gerencia</div>`;
+      return `<div class="rq-live off">Cargando…</div>`;
     }
 
     function pintarRanking() {
-      const hoy = new Date().getDay();
-      const lista = datos.personas.map(p => ({ p, v: modo === "sem" ? p.total : p.dia[hoy], h: p.dia[hoy] })).sort((a, b) => b.v - a.v);
-      const max = Math.max(1, ...lista.map(x => x.v));
+      const yo = miClaveSheet(datos.personas);
+      const lista = datos.personas.slice().sort((a, b) => b.total - a.total);
+      const max = Math.max(1, ...lista.map(p => p.total)), n = lista.length;
       wrap.innerHTML = `<h2>${esc(datos.semana || "Semana")} · Semana actual</h2>${estadoHTML()}
-        <div class="rq-seg"><button data-m="sem" class="${modo === "sem" ? "on" : ""}">Semana</button><button data-m="hoy" class="${modo === "hoy" ? "on" : ""}">Hoy</button></div>
-        <div class="rq-lbl">RANKING</div>
-        ${lista.map(x => { const r = x.v / max, col = r >= .7 ? "#32d74b" : r >= .5 ? "#e8b43c" : "#ff6b5b";
-          return `<button class="rq-card ${esc(esYo(x.p.nombre) ? "me" : "")}" data-p="${esc(x.p.nombre)}"><span class="rq-av" style="background:${colorDe(x.p.nombre)}">${esc(x.p.nombre[0].toUpperCase())}</span>
-          <span class="rq-mid"><div class="rq-nm">${esc(x.p.nombre)}${esYo(x.p.nombre) ? "<em>Tú</em>" : ""}</div><div class="rq-sub">${esc(resumen(x.p))}</div><div class="rq-bar"><b style="width:${Math.max(3, r * 100)}%;background:${col}"></b></div></span>
-          <span class="rq-pts"><strong>${x.v}</strong><span>pts · +${x.h} hoy</span></span></button>`; }).join("")}
+        <div class="rq-seg"><button data-m="sem" class="${modo === "sem" ? "on" : ""}">Semana</button><button data-m="srv" class="${modo === "srv" ? "on" : ""}">% Servicios</button></div>
+        ${modo === "srv" ? serviciosHTML() : `<div class="rq-lbl">RANKING</div>
+        ${lista.map((p, i) => { const col = i < 2 ? VERDE : i >= n - 2 ? ROJO : AMAR, mine = p.nombre === yo;
+          return `<${mine ? "button" : "div"} class="rq-card ${mine ? "me" : ""}" ${mine ? `data-p="${esc(p.nombre)}"` : ""}><span class="rq-av" style="background:${colorDe(p.nombre)}">${esc(p.nombre[0].toUpperCase())}</span>
+          <span class="rq-mid"><div class="rq-nm">${esc(p.nombre)}${mine ? "<em>Tú</em>" : ""}</div><div class="rq-bar"><b style="width:${Math.max(3, p.total / max * 100)}%;background:${col}"></b></div></span>
+          <span class="rq-pts"><strong>${p.total}</strong><span>pts</span></span></${mine ? "button" : "div"}>`; }).join("")}
+        <div class="rq-hint">${yo ? "Toca tu nombre para ver tu detalle y comparar." : "No identifiqué tu nombre en la hoja. Revisa que tu nombre en Ajustes sea el de siempre."}</div>`}
         <button class="rq-add" data-go="1">＋ Agregar mis ventas de hoy</button>`;
     }
 
+    // ---------- % Servicios: metas semanales con lo que yo anoto ----------
+    function pctCard(m, c) {
+      const A = suma(c, m.num), B = suma(c, m.den), rate = B ? A / B : 0, p = m.p, pc = Math.round(p * 100);
+      const needMin = Math.max(0, Math.ceil(p * B - A - 1e-9));
+      let needExc = 0; if (m.exc === "ge") needExc = needMin; else if (A <= p * B + 1e-9) needExc = Math.floor(p * B - A + 1e-9) + 1;
+      const okMin = B > 0 && A >= p * B - 1e-9, okExc = B > 0 && (m.exc === "ge" ? okMin : A > p * B + 1e-9);
+      const frac = Math.min(1, B ? rate / p : 0), col = okExc ? "#ffd60a" : okMin ? VERDE : frac >= .5 ? AMAR : ROJO;
+      let txt;
+      if (!B) txt = `Aún no hay ${m.base} vendidos esta semana.`;
+      else if (okExc) txt = `🏆 <b>Excelente</b> · pasaste el ${pc}%.`;
+      else if (okMin) txt = `✓ Mínimo logrado. Para Excelente (más de ${pc}%) faltan <b>${needExc}</b> ${esc(m.u)}.`;
+      else txt = `Te faltan <b>${needMin}</b> ${esc(m.u)} para llegar al ${pc}%.`;
+      return `<div class="rq-meta"><div class="rq-mh"><strong>${esc(m.n)}</strong><span>${Math.round(rate * 100)}% de ${pc}%</span></div>
+        <div class="rq-bar"><b style="width:${Math.max(B ? 3 : 0, frac * 100)}%;background:${col}"></b></div>
+        <div class="rq-mt">${A} ${esc(m.u)} de ${B} ${esc(m.base)} · ${txt}</div></div>`;
+    }
+    function cntCard(m, c) {
+      const A = suma(c, m.ids), frac = Math.min(1, A / m.min), col = A >= m.exc ? "#ffd60a" : A >= m.min ? VERDE : frac >= .5 ? AMAR : ROJO;
+      const txt = A >= m.exc ? `🏆 <b>Excelente</b> (${m.exc}).` : A >= m.min ? `✓ Mínimo logrado. Para Excelente (${m.exc}) faltan <b>${m.exc - A}</b>.` : `Te faltan <b>${m.min - A}</b> para el mínimo (${m.min}).`;
+      return `<div class="rq-meta"><div class="rq-mh"><strong>${esc(m.n)}</strong><span>${A} de ${m.min}</span></div>
+        <div class="rq-bar"><b style="width:${Math.max(A ? 3 : 0, frac * 100)}%;background:${col}"></b></div><div class="rq-mt">${txt}</div></div>`;
+    }
+    function serviciosHTML() {
+      const c = conteoLocal();
+      return `<div class="rq-hint" style="margin-top:0">Calculado con lo que anotas en Récord esta semana. Se reinicia solo cada semana.</div>
+        <div class="rq-sec" style="margin-top:6px">PORCENTAJES</div>${METAS_PCT.map(m => pctCard(m, c)).join("")}
+        <div class="rq-sec">METAS DE PIEZAS</div>${METAS_CNT.map(m => cntCard(m, c)).join("")}`;
+    }
+
+    // ---------- Detalle propio ----------
     function tabla(p) {
-      const hoy = new Date().getDay(), D = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
-      return `<div class="rq-scroll"><table class="rq-t"><thead><tr><th>Concepto</th><th>Pts</th>${D.map((d, i) => `<th class="${i === hoy ? "hoy" : ""}">${d}</th>`).join("")}<th>Suma</th><th>Puntos</th></tr></thead><tbody>
-        ${p.filas.map(f => `<tr><td>${esc(f.c)}</td><td class="${f.pp ? "" : "z"}">${f.pp}</td>${f.d.map((v, i) => `<td class="${v ? "" : "z"} ${i === hoy ? "hoy" : ""}">${v || "·"}</td>`).join("")}<td class="s">${f.suma}</td><td class="s">${f.pts}</td></tr>`).join("")}
-        <tr class="tot"><td>Total</td><td></td>${p.dia.map((v, i) => `<td class="${i === hoy ? "hoy" : ""}">${v || "·"}</td>`).join("")}<td></td><td>${p.total}</td></tr></tbody></table></div>`;
+      const D = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+      return `<div class="rq-scroll"><table class="rq-t"><thead><tr><th>Concepto</th><th>Pts</th>${D.map(d => `<th>${d}</th>`).join("")}<th>Suma</th><th>Puntos</th></tr></thead><tbody>
+        ${p.filas.map(f => `<tr><td>${esc(f.c)}</td><td class="${f.pp ? "" : "z"}">${f.pp}</td>${f.d.map(v => `<td class="${v ? "" : "z"}">${v || "·"}</td>`).join("")}<td class="s">${f.suma}</td><td class="s">${f.pts}</td></tr>`).join("")}
+        <tr class="tot"><td>Total</td><td></td>${p.dia.map(v => `<td>${v || "·"}</td>`).join("")}<td></td><td>${p.total}</td></tr></tbody></table></div>`;
     }
-
     function comparacion(p) {
-      const { m, pts } = localSemana(), D = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"], hoy = new Date().getDay();
-      const idxs = new Set(); p.filas.forEach(f => idxs.add(f.idx)); Object.keys(m).forEach(k => idxs.add(+k));
+      const hoy = new Date().getDay(), D = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+      if (hoy === 0) return `<div class="rq-cmp"><h3>Gerencia vs. lo que anotas</h3><p>Hoy es el primer día de la semana: gerencia sube los datos al día siguiente, así que la comparación empieza mañana.</p></div>`;
+      const cl = conteoLocal(hoy), idxs = new Set();
+      p.filas.forEach(f => idxs.add(f.idx)); Object.keys(cl).forEach(id => { if (MAPA[id] != null) idxs.add(MAPA[id]); });
+      let ptsL = 0; localLog().forEach(e => { if (e.d < hoy) ptsL += e.p || 0; });
+      const ptsG = p.filas.reduce((a, f) => a + f.d.slice(0, hoy).reduce((x, y) => x + y, 0) * f.pp, 0);
       const filas = [...idxs].sort((a, b) => a - b).map(i => {
-        const g = (p.filas.find(f => f.idx === i) || { d: [0, 0, 0, 0, 0, 0, 0], c: CONCEPTOS[i] }), l = m[i] || [0, 0, 0, 0, 0, 0, 0];
-        const sg = g.d.reduce((a, b) => a + b, 0), sl = l.reduce((a, b) => a + b, 0);
-        if (!sg && !sl) return null;
-        const difs = []; for (let n = 0; n < 7; n++) if (g.d[n] !== l[n]) difs.push(D[n] + ": tú " + l[n] + " · gerencia " + g.d[n]);
-        return { nombre: g.c, sg, sl, difs };
+        const g = p.filas.find(f => f.idx === i) || { d: [0, 0, 0, 0, 0, 0, 0], c: CONCEPTOS[i] }, l = [0, 0, 0, 0, 0, 0, 0];
+        Object.keys(cl).forEach(id => { if (MAPA[id] === i) cl[id].forEach((v, n) => { l[n] += v; }); });
+        let sg = 0, sl = 0; const difs = [];
+        for (let n = 0; n < hoy; n++) { sg += g.d[n]; sl += l[n]; if (g.d[n] !== l[n]) difs.push(D[n] + ": tú " + l[n] + " · gerencia " + g.d[n]); }
+        return (sg || sl) ? { nombre: g.c, sg, sl, difs } : null;
       }).filter(Boolean);
-      const bien = filas.filter(f => !f.difs.length).length, mal = filas.length - bien, dif = pts - p.total;
-      return `<div class="rq-cmp"><h3>Gerencia vs. lo que anotas</h3><p>Solo compara; no cambia nada de lo que registraste.</p>
-        <div class="rq-sum"><div><small>Gerencia</small><b>${p.total}</b></div><div><small>Tú anotas</small><b>${pts}</b></div><div><small>Diferencia</small><b class="${dif ? "rq-bad" : "rq-ok"}">${dif > 0 ? "+" : ""}${dif}</b></div></div>
+      const bien = filas.filter(f => !f.difs.length).length, mal = filas.length - bien, dif = ptsL - ptsG;
+      return `<div class="rq-cmp"><h3>Gerencia vs. lo que anotas</h3><p>Días cerrados (${D[0]} a ${D[hoy - 1]}). El día de hoy no entra porque gerencia lo sube después. No cambia nada de lo que registraste.</p>
+        <div class="rq-sum"><div><small>Gerencia</small><b>${ptsG}</b></div><div><small>Tú anotas</small><b>${ptsL}</b></div><div><small>Diferencia</small><b class="${dif ? "rq-bad" : "rq-ok"}">${dif > 0 ? "+" : ""}${dif}</b></div></div>
         <div style="font-size:14px;margin-bottom:6px"><span class="rq-ok">✓ ${bien} coinciden</span> · <span class="${mal ? "rq-bad" : "rq-ok"}">${mal ? "⚠ " + mal + " con diferencia" : "sin diferencias"}</span></div>
-        ${filas.map(f => `<div class="rq-row"><div><span>${f.difs.length ? "⚠" : "✓"} ${esc(f.nombre)}</span><b>${f.sl} / ${f.sg}</b></div>${f.difs.length ? `<small>${esc(f.difs.join("  ·  "))}</small>` : ""}</div>`).join("") || `<div class="rq-row">Aún no hay ventas anotadas ni en gerencia.</div>`}
-        <p style="margin:10px 0 0">Formato: tú / gerencia. Semana ${esc(datos.semana || "actual")}.</p></div>`;
+        ${filas.map(f => `<div class="rq-row"><div><span>${f.difs.length ? "⚠" : "✓"} ${esc(f.nombre)}</span><b>${f.sl} / ${f.sg}</b></div>${f.difs.length ? `<small>${esc(f.difs.join("  ·  "))}</small>` : ""}</div>`).join("") || `<div class="rq-row">Aún no hay ventas en días cerrados.</div>`}
+        <p style="margin:10px 0 0">Formato: tú / gerencia.</p></div>`;
     }
-
     function pintarPersona(p) {
-      const hoy = new Date().getDay(), yo = esYo(p.nombre);
+      const hoy = new Date().getDay();
+      let ptsHoy = 0; localLog().forEach(e => { if (e.d === hoy) ptsHoy += e.p || 0; });
       wrap.innerHTML = `<button class="rq-back" data-back="1">‹ Ranking</button>
-        <div class="rq-tabs">${datos.personas.map(x => `<button class="rq-tab ${x.nombre === p.nombre ? "on" : ""}" data-p="${esc(x.nombre)}">${esc(x.nombre.split(" ")[0])}</button>`).join("")}</div>
         <h2>${esc(p.nombre)}</h2>${estadoHTML()}
-        <div class="rq-hero"><div><small>Puntos de la semana</small><b>${p.total}</b></div><div><small>Hoy</small><b>${p.dia[hoy]}</b></div></div>
-        ${tabla(p)}
-        ${yo ? comparacion(p) : `<div class="rq-cmp"><h3>¿Eres ${esc(p.nombre.split(" ")[0])}?</h3><p>Márcalo para comparar sus datos de gerencia con lo que anotas en este teléfono.</p><button class="rq-btn" data-yo="${esc(p.nombre)}">Sí, soy yo</button></div>`}`;
+        <div class="rq-hero"><div><small>Puntos de la semana (gerencia)</small><b>${p.total}</b></div><div><small>Hoy (lo que anotas)</small><b>${ptsHoy}</b></div></div>
+        ${tabla(p)}${comparacion(p)}`;
     }
-
     function pintarOriginal() {
       wrap.innerHTML = `<button class="rq-back" data-back="1">‹ Volver</button><a href="${SHEET_HTML}" target="_blank" rel="noopener" style="float:right;color:#e8b43c;font-weight:600;text-decoration:none;font-size:14px">Abrir en Sheets ↗</a>
         <div style="position:relative;height:75vh;border-radius:14px;overflow:hidden"><iframe class="rq-frame" src="${SHEET_HTML}" title="Hoja de gerencia"></iframe></div>`;
@@ -478,29 +521,27 @@
       const y = wrap.scrollTop;
       if (original) { if (!wrap.querySelector(".rq-frame")) pintarOriginal(); return; }
       if (!datos) {
-        wrap.innerHTML = `<h2>Récord del equipo</h2>${estadoHTML()}${estado === "error" ? `<div class="rq-msg">No pude leer los datos de gerencia (la hoja debe estar compartida como "cualquiera con el enlace puede ver"). Puedes verla completa aquí mientras tanto.<br><button class="rq-btn" data-orig="1">Ver hoja original</button> <button class="rq-btn" data-retry="1">Reintentar</button></div>` : ""}`;
+        wrap.innerHTML = `<h2>Récord del equipo</h2>${estadoHTML()}${estado === "error" ? `<div class="rq-msg">No pude leer los datos de gerencia (la hoja debe estar compartida como "cualquiera con el enlace puede ver").<br><button class="rq-btn" data-retry="1">Reintentar</button></div>` : ""}
+          <div class="rq-sec">% SERVICIOS</div>${serviciosHTML()}`;
         return;
       }
-      const p = sel && datos.personas.find(x => x.nombre === sel);
-      if (p) pintarPersona(p); else pintarRanking();
+      const yo = miClaveSheet(datos.personas), p = sel && sel === yo && datos.personas.find(x => x.nombre === sel);
+      if (p) pintarPersona(p); else { sel = null; pintarRanking(); }
       wrap.scrollTop = y;
     }
 
     wrap.addEventListener("click", e => {
-      const t = e.target;
-      let b;
+      const t = e.target; let b;
       if ((b = t.closest("[data-m]"))) { modo = b.dataset.m; pintar(); }
-      else if ((b = t.closest("[data-yo]"))) { try { localStorage.setItem(YO_KEY, b.dataset.yo); } catch (x) {} pintar(); }
       else if (t.closest("[data-back]")) { if (original) original = false; else sel = null; wrap.innerHTML = ""; pintar(); }
       else if (t.closest("[data-go]")) navigate({ screen: "record", title: "Récord" });
-      else if (t.closest("[data-orig]")) { original = true; wrap.innerHTML = ""; pintar(); }
       else if (t.closest("[data-retry]")) { estado = "carga"; pintar(); refrescar(); }
       else if ((b = t.closest("[data-p]"))) { sel = b.dataset.p; pintar(); wrap.scrollTop = 0; const s = document.getElementById("screens"); if (s) s.scrollTop = 0; }
     });
 
-    cargarCache(); pintar(); refrescar();
-    const iv = setInterval(() => { if (!wrap.isConnected) { clearInterval(iv); return; } if (!original) refrescar(); }, 60000);
-    const iv2 = setInterval(() => { if (!wrap.isConnected) { clearInterval(iv2); return; } const l = wrap.querySelector(".rq-live"); if (l && estado === "ok") l.innerHTML = `<i></i>En vivo · actualizado ${hace(ts)}`; }, 20000);
+    cargarCache(); pintar();
+    // Una sola lectura por visita, y solo si no hay copia o ya pasó más de 1 hora desde la última
+    if (!datos || !ts || Date.now() - ts > CACHE_MIN * 60000) refrescar();
     return wrap;
   };
 })();
