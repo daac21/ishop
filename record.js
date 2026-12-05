@@ -247,19 +247,15 @@
 
   // Metas semanales (imagen de gerencia). Porcentajes: sobre las piezas vendidas de su equipo base.
   const METAS_PCT = [
-    { n: "AC+ iPhone", num: ["ac-ios"], den: ["iphone"], p: .5, base: "iPhones", u: "AC+" },
-    { n: "Switch Up!", num: ["switch"], den: ["iphone"], p: .25, base: "iPhones", u: "Switch Up" },
-    { n: "iPhone For Life", num: ["flg-iphone"], den: ["iphone"], p: .2, base: "iPhones", u: "For Life" },
-    { n: "Trade In", num: ["buyback"], den: ["iphone"], p: .1, base: "iPhones", u: "Trade In" },
-    { n: "AC+ Mac", num: ["ac-mac"], den: ["mac"], p: .5, base: "Macs", u: "AC+" },
-    { n: "AC+ iPad", num: ["ac-ipad"], den: ["ipad"], p: .5, base: "iPads", u: "AC+", exc: "ge" },
-    { n: "AC+ Watch", num: ["ac-watch"], den: ["watch"], p: .5, base: "Watch", u: "AC+" },
-    { n: "For Life (Mac, iPad, Watch)", num: ["flg-mac", "flg-ipad", "flg-watch"], den: ["mac", "ipad", "watch"], p: .2, base: "equipos (Mac, iPad, Watch)", u: "For Life" },
-    { n: "AC+ AirPods", num: ["ac-airpods"], den: ["airpods"], p: .5, base: "AirPods", u: "AC+" },
-  ];
-  const METAS_CNT = [
-    { n: "iPhone", ids: ["iphone"], min: 20, exc: 23 }, { n: "Mac", ids: ["mac"], min: 3, exc: 5 }, { n: "iPad", ids: ["ipad"], min: 6, exc: 8 },
-    { n: "Watch", ids: ["watch"], min: 6, exc: 7 }, { n: "Asesorías", ids: ["asesorias"], min: 2, exc: 3 }, { n: "AirPods", ids: ["airpods"], min: 6, exc: 8 },
+    { n: "AC+ iPhone", num: ["ac-ios"], den: ["iphone"], p: .5, base: "iPhones", eq: "iPhone", eqs: "iPhones", u: "AC+", con: "AppleCare+" },
+    { n: "Switch Up!", num: ["switch"], den: ["iphone"], p: .25, base: "iPhones", eq: "iPhone", eqs: "iPhones", u: "Switch Up", con: "Switch Up" },
+    { n: "iPhone For Life", num: ["flg-iphone"], den: ["iphone"], p: .2, base: "iPhones", eq: "iPhone", eqs: "iPhones", u: "For Life", con: "For Life" },
+    { n: "Trade In", num: ["buyback"], den: ["iphone"], p: .1, base: "iPhones", eq: "iPhone", eqs: "iPhones", u: "Trade In", con: "Trade In" },
+    { n: "AC+ Mac", num: ["ac-mac"], den: ["mac"], p: .5, base: "Macs", eq: "Mac", eqs: "Macs", u: "AC+", con: "AppleCare+" },
+    { n: "AC+ iPad", num: ["ac-ipad"], den: ["ipad"], p: .5, base: "iPads", eq: "iPad", eqs: "iPads", u: "AC+", con: "AppleCare+", exc: "ge" },
+    { n: "AC+ Watch", num: ["ac-watch"], den: ["watch"], p: .5, base: "Watch", eq: "Apple Watch", eqs: "Apple Watch", u: "AC+", con: "AppleCare+" },
+    { n: "For Life (Mac, iPad, Watch)", num: ["flg-mac", "flg-ipad", "flg-watch"], den: ["mac", "ipad", "watch"], p: .2, base: "equipos (Mac, iPad, Watch)", eq: "equipo (Mac, iPad o Watch)", eqs: "equipos (Mac, iPad o Watch)", u: "For Life", con: "For Life" },
+    { n: "AC+ AirPods", num: ["ac-airpods"], den: ["airpods"], p: .5, base: "AirPods", eq: "AirPods", eqs: "AirPods", u: "AC+", con: "AppleCare+" },
   ];
 
   const norm = s => String(s == null ? "" : s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
@@ -450,30 +446,27 @@
     // ---------- % Servicios: metas semanales con lo que yo anoto ----------
     function pctCard(m, c) {
       const A = suma(c, m.num), B = suma(c, m.den), rate = B ? A / B : 0, p = m.p, pc = Math.round(p * 100);
-      const needMin = Math.max(0, Math.ceil(p * B - A - 1e-9));
-      let needExc = 0; if (m.exc === "ge") needExc = needMin; else if (A <= p * B + 1e-9) needExc = Math.floor(p * B - A + 1e-9) + 1;
+      // Cada seguro/programa nuevo va pegado a un equipo nuevo: sube el numerador Y el total.
+      // Faltantes = (Meta*Total - Actuales) / (1 - Meta), redondeado hacia arriba; nunca negativo.
+      const x = (p * B - A) / (1 - p);
+      const needMin = Math.max(0, Math.ceil(x - 1e-9));
+      const needExc = m.exc === "ge" ? needMin : (x < 0 ? 0 : Math.floor(x + 1e-9) + 1);
       const okMin = B > 0 && A >= p * B - 1e-9, okExc = B > 0 && (m.exc === "ge" ? okMin : A > p * B + 1e-9);
       const frac = Math.min(1, B ? rate / p : 0), col = okExc ? "#ffd60a" : okMin ? VERDE : frac >= .5 ? AMAR : ROJO;
+      const fr = n => `<b>${n}</b> ${n === 1 ? esc(m.eq) : esc(m.eqs)} con ${esc(m.con)}`;
       let txt;
-      if (!B) txt = `Aún no hay ${m.base} vendidos esta semana.`;
+      if (!B) txt = `Aún no hay ${esc(m.base)} vendidos esta semana.`;
       else if (okExc) txt = `🏆 <b>Excelente</b> · pasaste el ${pc}%.`;
-      else if (okMin) txt = `✓ Mínimo logrado. Para Excelente (más de ${pc}%) faltan <b>${needExc}</b> ${esc(m.u)}.`;
-      else txt = `Te faltan <b>${needMin}</b> ${esc(m.u)} para llegar al ${pc}%.`;
+      else if (okMin) txt = `✓ Mínimo logrado. Para Excelente (más de ${pc}%) te falta vender ${fr(needExc)}.`;
+      else txt = `Te falta vender ${fr(needMin)} para llegar al ${pc}%.`;
       return `<div class="rq-meta"><div class="rq-mh"><strong>${esc(m.n)}</strong><span>${Math.round(rate * 100)}% de ${pc}%</span></div>
         <div class="rq-bar"><b style="width:${Math.max(B ? 3 : 0, frac * 100)}%;background:${col}"></b></div>
         <div class="rq-mt">${A} ${esc(m.u)} de ${B} ${esc(m.base)} · ${txt}</div></div>`;
     }
-    function cntCard(m, c) {
-      const A = suma(c, m.ids), frac = Math.min(1, A / m.min), col = A >= m.exc ? "#ffd60a" : A >= m.min ? VERDE : frac >= .5 ? AMAR : ROJO;
-      const txt = A >= m.exc ? `🏆 <b>Excelente</b> (${m.exc}).` : A >= m.min ? `✓ Mínimo logrado. Para Excelente (${m.exc}) faltan <b>${m.exc - A}</b>.` : `Te faltan <b>${m.min - A}</b> para el mínimo (${m.min}).`;
-      return `<div class="rq-meta"><div class="rq-mh"><strong>${esc(m.n)}</strong><span>${A} de ${m.min}</span></div>
-        <div class="rq-bar"><b style="width:${Math.max(A ? 3 : 0, frac * 100)}%;background:${col}"></b></div><div class="rq-mt">${txt}</div></div>`;
-    }
     function serviciosHTML() {
       const c = conteoLocal();
       return `<div class="rq-hint" style="margin-top:0">Calculado con lo que anotas en Récord esta semana. Se reinicia solo cada semana.</div>
-        <div class="rq-sec" style="margin-top:6px">PORCENTAJES</div>${METAS_PCT.map(m => pctCard(m, c)).join("")}
-        <div class="rq-sec">METAS DE PIEZAS</div>${METAS_CNT.map(m => cntCard(m, c)).join("")}`;
+        <div class="rq-sec" style="margin-top:6px">PORCENTAJES</div>${METAS_PCT.map(m => pctCard(m, c)).join("")}`;
     }
 
     // ---------- Detalle propio ----------
