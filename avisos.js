@@ -217,7 +217,7 @@
     q("col").addEventListener("click", () => cerrar(() => navigate({ screen: "settings", title: "Colores" })));
     q("bod").addEventListener("click", () => cerrar(() => pedirClave(() => navigate({ screen: "bodega", title: "Bodega" }), "bodega")));
     q("acc").addEventListener("click", () => cerrar(() => pedirClave(() => navigate({ screen: "avisos", title: "Accesorios" }), "accesorios")));
-    q("ger").addEventListener("click", () => cerrar(() => pedirClave(() => abrirPromos("ger"), "gerencia")));
+    q("ger").addEventListener("click", () => cerrar(() => pedirClave(() => abrirGerencia(), "gerencia")));
     q("adm").addEventListener("click", () => cerrar(() => pedirClave(() => navigate({ screen: "admin", title: "Administración" }), "admin")));
   };
 
@@ -252,6 +252,22 @@
     wrap.querySelector("#pwAdd").addEventListener("click", agregar);
     wrap.querySelector("#pwNew").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); agregar(); } });
     pinta();
+    if (target === "gerencia") {   // asesores que aparecen en Promociones de horas → Marcar venta
+      const bx = document.createElement("div");
+      bx.innerHTML = `<label class="av-f">Asesores que salen al marcar una venta</label><div class="av-sel" id="gAs"><p class="av-empty" style="padding:8px">Cargando nombres…</p></div>
+        <div class="av-bar"><button type="button" id="gTodos">Marcar todos</button><button type="button" id="gNinguno">Quitar todos</button></div>
+        <p class="ad-note">Solo los marcados aparecen en “Marcar venta” de Promociones de horas. Los cambios llegan a todos los teléfonos.</p>`;
+      wrap.appendChild(bx);
+      const cont = bx.querySelector("#gAs"); let lista = [];
+      const guarda = () => { const k = Array.from(cont.querySelectorAll("input:checked")).map(i => i.dataset.k); cfgSet({ promoAses: JSON.stringify(k) }); };
+      asesoresTodos().then(l => {
+        lista = l; const sel = asesoresSel(); cont.innerHTML = l.length ? "" : `<p class="av-empty" style="padding:8px">Aún no hay nombres registrados.</p>`;
+        l.forEach(a => { const lb = document.createElement("label"), i = document.createElement("input"); i.type = "checkbox"; i.dataset.k = a.k; i.checked = sel ? sel.includes(a.k) : !EXCLUIDOS.includes(a.k); i.addEventListener("change", guarda); const sp = document.createElement("span"); sp.textContent = a.n; lb.append(i, sp); cont.appendChild(lb); });
+      });
+      const todos = v => { cont.querySelectorAll("input").forEach(i => { i.checked = v; }); guarda(); };
+      bx.querySelector("#gTodos").addEventListener("click", () => todos(true));
+      bx.querySelector("#gNinguno").addEventListener("click", () => todos(false));
+    }
     return wrap;
   };
 
@@ -519,16 +535,20 @@
   .pr-2{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
   .pr-as{ display:flex; flex-wrap:wrap; gap:8px; } .pr-as button{ padding:10px 14px; border:1px solid var(--border,#d1d1d6); border-radius:14px; background:var(--surface,#fff); color:var(--text); font:inherit; font-size:15.5px; font-weight:600; } .pr-as button.on{ background:var(--accent,#0071e3); border-color:var(--accent,#0071e3); color:#fff; }
   .pr-ck{ display:flex; align-items:center; gap:10px; margin-top:14px; padding:12px 14px; border-radius:14px; background:var(--surface,#fff); border:1px solid var(--border,#e5e5ea); font-size:16px; font-weight:600; } .pr-ck input{ width:22px; height:22px; accent-color:#34c759; }
+  .pr-pk{ padding:10px; border-radius:14px; background:var(--surface,#fff); border:1px solid var(--border,#e5e5ea); } .pr-pl{ display:flex; flex-direction:column; gap:6px; margin-top:10px; } .pr-pl button{ display:flex; justify-content:space-between; align-items:center; gap:8px; text-align:left; padding:11px 12px; border:1px solid var(--border,#d1d1d6); border-radius:12px; background:transparent; color:var(--text); font:inherit; font-size:15px; font-weight:600; } .pr-pl button.on{ border-color:var(--accent,#0071e3); color:var(--accent,#0071e3); } .pr-pl small{ color:var(--text-secondary); font-weight:500; flex:none; }
   .pr-add{ width:100%; padding:14px; margin-bottom:12px; border:1px dashed var(--border,#c7c7cc); border-radius:16px; background:transparent; color:var(--accent); font:inherit; font-size:16px; font-weight:700; }
   `;
   const stP = document.createElement("style"); stP.textContent = cssP; document.head.appendChild(stP);
 
-  async function asesoresLista() {
-    const c = jget("ishop_pr_ases", null);
-    if (c && c.l && c.l.length && Date.now() - c.ts < 864e5) return c.l;   // se renueva 1 vez al día (evita lecturas)
-    try { const l = (await listarPersonas()).filter(p => !EXCLUIDOS.includes(p.k)); if (l.length) { jset("ishop_pr_ases", { ts: Date.now(), l }); return l; } } catch (_) {}
+  async function asesoresTodos() {   // todos los nombres registrados (roster de limpieza + usuarios); se renueva 1 vez al día para no leer de más
+    const c = jget("ishop_pr_ases2", null);
+    if (c && c.l && c.l.length && Date.now() - c.ts < 864e5) return c.l;
+    try { const l = await listarPersonas(); if (l.length) { jset("ishop_pr_ases2", { ts: Date.now(), l }); return l; } } catch (_) {}
     return (c && c.l) || [];
   }
+  function asesoresSel() { let k = null; try { const a = JSON.parse(cfg().promoAses); if (Array.isArray(a)) k = a; } catch (_) {} return k; }   // null = aún no se configuró
+  const filtraAses = l => { const k = asesoresSel(); return k ? l.filter(p => k.includes(p.k)) : l.filter(p => !EXCLUIDOS.includes(p.k)); };
+  const asesoresLista = async () => filtraAses(await asesoresTodos());
 
   function hoja(titulo, cuerpo) {   // segunda capa (formularios)
     const o = document.createElement("div"); o.id = "prOv2";
@@ -552,7 +572,7 @@
       l.forEach(a => { const x = document.createElement("button"); x.type = "button"; x.textContent = a.n; if (sel === a.n || (sel === null && yo && a.k === yo)) { x.classList.add("on"); sel = a.n; go.disabled = false; } x.addEventListener("click", () => { sel = a.n; ases.querySelectorAll("button").forEach(z => z.classList.toggle("on", z === x)); go.disabled = false; }); ases.appendChild(x); });
       if (!l.length) ases.innerHTML = `<input class="pr-in" id="prNom" placeholder="Escribe el nombre del asesor" autocomplete="off">`;
     };
-    pinta(jget("ishop_pr_ases", { l: [] }).l || []);
+    pinta(filtraAses((jget("ishop_pr_ases2", { l: [] }).l) || []));
     asesoresLista().then(l => { if (b.isConnected) pinta(l); });
     b.addEventListener("input", e => { if (e.target.id === "prNom") { sel = e.target.value.trim(); go.disabled = !sel; } });
     const o = hoja("Marcar venta", b);
@@ -564,11 +584,55 @@
     });
   }
 
+
+  /* --- Selector en cascada: categoría → modelo → color/capacidad (solo se despliega lo que tocas) --- */
+  const catDe = m => /^iPhone/i.test(m) ? "iPhone" : /^iPad/i.test(m) ? "iPad" : /watch/i.test(m) ? "Watch" : /airpods/i.test(m) ? "AirPods" : /mac/i.test(m) ? "Mac" : "Otros";
+  const fmtAlm = c => { c = String(c || "").trim(); return /^\d+$/.test(c) ? c + " GB" : c.replace(/gb/i, "GB").replace(/tb/i, "TB"); };
+  function itemsExistencia(todo) {
+    let cat = {}, st = {};
+    try { cat = typeof bodegaCatalogoEscaneo === "function" ? bodegaCatalogoEscaneo() : ((typeof ESCANER_DATA !== "undefined" && ESCANER_DATA) || {}); } catch (_) {}
+    try { st = (typeof bodegaLoad === "function" ? bodegaLoad().stock : {}) || {}; } catch (_) {}
+    const out = [];
+    Object.keys(cat).forEach(c => {
+      const v = cat[c]; if (!v || /^caja\b/i.test(v.modelo || "")) return;
+      const n = +st[c] || 0; if (!todo && n <= 0) return;
+      const m = String(v.modelo || ""), ram = catDe(m) === "Mac" ? ((m.match(/(\d+)\s*GB/i) || [])[1] || "") : "";
+      out.push({ cod: c, modelo: m, color: v.color || "", alm: fmtAlm(v.capacidad), ram: ram ? ram + " GB" : "", stock: n, cat: catDe(m) });
+    });
+    return out;
+  }
+  function montarPicker(host, alElegir) {
+    let todo = false, abierto = false, cat = null, mod = null;
+    const pinta = () => {
+      if (!abierto) { host.innerHTML = `<button type="button" class="pr-add" style="margin:0" data-o="1">Elegir de existencias ▾</button>`; return; }
+      const it = itemsExistencia(todo), cats = ["iPhone", "iPad", "Mac", "Watch", "AirPods", "Otros"].filter(c => it.some(x => x.cat === c));
+      const mods = cat ? [...new Set(it.filter(x => x.cat === cat).map(x => x.modelo))] : [];
+      const vars = mod ? it.filter(x => x.cat === cat && x.modelo === mod) : [];
+      host.innerHTML = `<div class="pr-pk"><div class="pr-as">${cats.map(c => `<button type="button" class="${c === cat ? "on" : ""}" data-c="${esc(c)}">${esc(c)}</button>`).join("") || "<span class='ad-note'>No hay equipos en existencia.</span>"}</div>
+        ${cat ? `<div class="pr-pl">${mods.map(m => `<button type="button" class="${m === mod ? "on" : ""}" data-m="${esc(m)}">${esc(m)}</button>`).join("")}</div>` : ""}
+        ${mod ? `<div class="pr-pl">${vars.map(x => `<button type="button" data-v="${esc(x.cod)}">${esc([x.color, x.alm].filter(Boolean).join(" · ") || x.cod)}<small>${x.stock ? "hay " + x.stock : "sin existencia"}</small></button>`).join("")}</div>` : ""}
+        <button type="button" class="rg-ph" data-t="1">${todo ? "Ver solo lo que hay en existencia" : "Mostrar todo el catálogo"}</button> · <button type="button" class="rg-ph" data-x="1">Cerrar</button></div>`;
+    };
+    host.addEventListener("click", e => {
+      const t = e.target; let b;
+      if (t.closest("[data-o]")) { abierto = true; cat = mod = null; }
+      else if (t.closest("[data-x]")) abierto = false;
+      else if (t.closest("[data-t]")) { todo = !todo; cat = mod = null; }
+      else if ((b = t.closest("[data-c]"))) { cat = cat === b.dataset.c ? null : b.dataset.c; mod = null; }
+      else if ((b = t.closest("[data-m]"))) { mod = mod === b.dataset.m ? null : b.dataset.m; }
+      else if ((b = t.closest("[data-v]"))) { const x = itemsExistencia(true).find(z => z.cod === b.dataset.v); if (x) { alElegir(x); abierto = false; } }
+      else return;
+      pinta();
+    });
+    pinta();
+  }
+
   /* --- Gerencia: alta / edición de un equipo --- */
   function abrirForm(p) {
     const nuevo = !p; p = p || { id: "p" + Date.now().toString(36), cod: "", modelo: "", color: "", ram: "", alm: "", pn: "", pp: "", pz: 1, est: "Open Box", nota: "", on: true };
     const b = document.createElement("div"), campo = (id, lbl, val, extra) => `<label class="pr-f" for="${id}">${lbl}</label><input class="pr-in" id="${id}" value="${esc(val == null ? "" : val)}" autocomplete="off" ${extra || ""}>`;
-    b.innerHTML = `${campo("fCod", "Código (12 dígitos)", p.cod, 'inputmode="numeric"')}<div id="fHint" class="ad-note" style="margin:4px 2px 0"></div>
+    b.innerHTML = `<label class="pr-f">Elegir de existencias</label><div id="fPick"></div>
+      ${campo("fCod", "Código (12 dígitos)", p.cod, 'inputmode="numeric"')}<div id="fHint" class="ad-note" style="margin:4px 2px 0"></div>
       ${campo("fMod", "Modelo", p.modelo)}${campo("fCol", "Color (opcional)", p.color)}
       <div class="pr-2"><div>${campo("fRam", "Memoria RAM", p.ram, 'placeholder="16 GB"')}</div><div>${campo("fAlm", "Almacenamiento", p.alm, 'placeholder="512 GB"')}</div></div>
       <div class="pr-2"><div>${campo("fPn", "Costo normal", p.pn, 'inputmode="decimal"')}</div><div>${campo("fPp", "Costo con promoción", p.pp, 'inputmode="decimal"')}</div></div>
@@ -583,6 +647,11 @@
       if (d) { q("#fMod").value = d.modelo || q("#fMod").value; q("#fCol").value = d.color || ""; const cap = String(d.capacidad || ""); q("#fAlm").value = /^\d+$/.test(cap) ? cap + " GB" : cap.replace(/gb/i, "GB"); q("#fHint").textContent = "✓ Encontrado en los datos de la app."; }
       else q("#fHint").textContent = "No está en los datos de la app: llena los campos a mano.";
     });
+    montarPicker(b.querySelector("#fPick"), it => {
+      q("#fCod").value = it.cod; q("#fMod").value = it.modelo; q("#fCol").value = it.color;
+      q("#fAlm").value = it.alm; if (it.ram) q("#fRam").value = it.ram;
+      q("#fHint").textContent = "✓ Tomado de existencias" + (it.stock ? " (hay " + it.stock + ")" : "") + ".";
+    });
     const o = hoja(nuevo ? "Agregar equipo" : "Editar equipo", b);
     q(".go").addEventListener("click", () => {
       const m = q("#fMod").value.trim(); if (!m) { alert("Escribe el modelo."); return; }
@@ -591,6 +660,18 @@
       promosGuardar(l); o.remove(); pintarPromoOv();
     });
     const del = q(".del"); if (del) del.addEventListener("click", () => { if (!confirm("¿Quitar este equipo de la lista?")) return; promosGuardar(promosLeer().filter(x => x.id !== p.id)); o.remove(); pintarPromoOv(); });
+  }
+
+
+  /* --- Menú → Gerencia: tarjetas de lo que se administra --- */
+  function abrirGerencia() {
+    let ov = document.getElementById("prOv"); if (ov) ov.remove();
+    ov = document.createElement("div"); ov.id = "prOv";
+    ov.innerHTML = `<div class="top"><b>Gerencia</b><button type="button" class="x">Cerrar</button></div><div class="body"></div>`;
+    const body = ov.querySelector(".body"), on = cfg().promoBan !== false, n = promosLeer().filter(p => p.on).length;
+    body.appendChild(dsRow({ icon: IC.ger, jw: "amber", label: "Promociones de horas", sub: n + (n === 1 ? " equipo activo" : " equipos activos") + " · aviso " + (on ? "encendido" : "apagado"), onClick: () => abrirPromos("ger") }));
+    document.body.appendChild(ov);
+    ov.querySelector(".x").addEventListener("click", () => ov.remove());
   }
 
   /* --- Pantalla de promociones (ver = todos · ger = Gerencia con activar/editar/agregar) --- */
@@ -602,7 +683,7 @@
     const ini = mesIni(), vs = Object.entries(v).filter(([, x]) => x && !x.x && x.ts >= ini).sort((a, b) => b[1].ts - a[1].ts), tally = {};
     vs.forEach(([, x]) => { tally[x.a] = (tally[x.a] || 0) + horasDe(x); });
     const nombre = id => { const p = promosLeer().find(z => z.id === id); return p ? nomPromo(p) : "Equipo"; };
-    body.innerHTML = `${ger ? `<button type="button" class="pr-add" data-add="1">＋ Agregar equipo</button>` : ""}
+    body.innerHTML = `${ger ? `<div class="tg" style="margin-bottom:12px"><span class="t"><b>Mostrar en pantalla principal</b><small>El recuadro “Promociones de horas” que ven todos al abrir la app</small></span><label class="sw"><input type="checkbox" data-ban="1" ${cfg().promoBan !== false ? "checked" : ""}><i></i></label></div><button type="button" class="pr-add" data-add="1">＋ Agregar equipo</button>` : ""}
       ${lista.length ? "" : `<div class="av-empty">No hay promociones activas por ahora.</div>`}
       ${lista.map(p => { const d = dispon(p, v), pc = p.pn > 0 && p.pp > 0 ? Math.round((1 - p.pp / p.pn) * 100) : 0;
         return `<div class="pr-c ${p.on ? "" : "off"} ${d <= 0 ? "ago" : ""}"><div class="pr-h"><div class="t"><b>${esc(nomPromo(p))}</b><small>${esc(detPromo(p))}${p.cod ? " · " + esc(p.cod) : ""}</small></div>
@@ -623,7 +704,7 @@
     ov = document.createElement("div"); ov.id = "prOv";
     ov.innerHTML = `<div class="top"><b>${modo === "ger" ? "Gerencia" : "Promociones de horas"}</b><button type="button" class="x">Cerrar</button></div><div class="body"></div>`;
     document.body.appendChild(ov);
-    ov.querySelector(".x").addEventListener("click", () => { ov.remove(); pintarPromoBanner(); });
+    ov.querySelector(".x").addEventListener("click", () => { ov.remove(); pintarPromoBanner(); if (modo === "ger") abrirGerencia(); });
     ov.addEventListener("click", e => {
       const t = e.target; let b;
       if (t.closest("[data-add]")) abrirForm(null);
@@ -631,14 +712,14 @@
       else if ((b = t.closest("[data-edit]"))) { const p = promosLeer().find(x => x.id === b.dataset.edit); if (p) abrirForm(p); }
       else if ((b = t.closest("[data-undo]"))) { const x = ventasLeer()[b.dataset.undo]; if (x && confirm("¿Cancelar la venta de " + x.a + "?")) { ventaSet(b.dataset.undo, Object.assign({}, x, { x: 1 })); pintarPromoOv(); } }
     });
-    ov.addEventListener("change", e => { const c = e.target.closest("[data-on]"); if (!c) return; promosGuardar(promosLeer().map(p => p.id === c.dataset.on ? Object.assign({}, p, { on: c.checked }) : p)); pintarPromoOv(); });
+    ov.addEventListener("change", e => { if (e.target.closest("[data-ban]")) { cfgSet({ promoBan: e.target.checked }); pintarPromoBanner(); return; } const c = e.target.closest("[data-on]"); if (!c) return; promosGuardar(promosLeer().map(p => p.id === c.dataset.on ? Object.assign({}, p, { on: c.checked }) : p)); pintarPromoOv(); });
     pintarPromoOv();
   }
   window.addEventListener("ishop-config", () => { pintarPromoBanner(); if (document.getElementById("prOv") && !document.getElementById("prOv2")) pintarPromoOv(); });
 
   function pintarPromoBanner(solo) {
     (solo ? [solo] : Array.from(document.querySelectorAll(".pr-host"))).forEach(h => {
-      h.innerHTML = ""; const v = ventasLeer(), act = promosLeer().filter(p => p.on && dispon(p, v) > 0); if (!act.length) return;
+      h.innerHTML = ""; if (cfg().promoBan === false) return; const v = ventasLeer(), act = promosLeer().filter(p => p.on && dispon(p, v) > 0); if (!act.length) return;
       const b = document.createElement("button"); b.type = "button"; b.className = "pr-ban";
       b.innerHTML = `<span class="ic">⏱</span><span class="tx"><b>Promociones de horas</b><em>${act.length} ${act.length === 1 ? "equipo" : "equipos"} · gana 1 h (2 h con AppleCare+)</em></span><i></i>`;
       b.addEventListener("click", () => abrirPromos("ver")); h.appendChild(b);
