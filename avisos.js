@@ -228,6 +228,7 @@
     const wrap = document.createElement("div"); wrap.className = "ad-page";
     wrap.innerHTML = `<div class="ad-hero"><h2>Administración</h2><p>Accesos y ajustes para todo el equipo.</p></div>`;
     wrap.appendChild(dsRow({ icon: IC.users, jw: "blue", label: "Usuarios", sub: "Quién usa la app", onClick: abrirUsuarios2 }));
+    wrap.appendChild(dsRow({ icon: IC.aviso, jw: "amber", label: "Avisos", sub: "Mensajes para el equipo (solo lectura)", onClick: abrirAvisosAdmin }));
     wrap.appendChild(dsRow({ icon: IC.bodega, jw: "amber", label: "Bodega", sub: "Contraseñas para entrar", onClick: () => navigate({ screen: "adminAcceso", target: "bodega", title: "Bodega" }) }));
     wrap.appendChild(dsRow({ icon: IC.aviso, jw: "rose", label: "Accesorios", sub: "Contraseñas y usuarios", onClick: () => navigate({ screen: "adminAcceso", target: "accesorios", title: "Accesorios" }) }));
     wrap.appendChild(dsRow({ icon: IC.ger, jw: "amber", label: "Gerencia", sub: "Contraseñas para entrar", onClick: () => navigate({ screen: "adminAcceso", target: "gerencia", title: "Gerencia" }) }));
@@ -954,10 +955,145 @@
     const av = document.createElement("div"); av.className = "av-host";
     const mu = document.createElement("div"); mu.className = "mu-host";
     const pr = document.createElement("div"); pr.className = "pr-host";
-    w.append(av, mu, pr);
-    iniciar(); pintarBanner(av); pintarMueble(mu); pintarPromoBanner(pr);
+    const ms = document.createElement("div"); ms.className = "ms-host";
+    w.append(ms, av, mu, pr);
+    iniciar(); pintarMsgBanner(ms); pintarBanner(av); pintarMueble(mu); pintarPromoBanner(pr);
     return w;
   };
+
+  /* =====================================================================
+     Avisos para el equipo (solo lectura) — Administración → Avisos
+     Se guardan en el documento de configuración compartido (limpieza/config), sin oyentes nuevos:
+       msgs  = JSON [{id, ts, rv, txt, de, para:[claves], nm:{clave:nombre}, dias}]
+               dias: 0 = una sola vez (se quita al leerlo) · n = n días (lo pueden releer) · -1 = hasta que se quite
+               rv  = "volver a mostrar": todos lo vuelven a ver como nuevo
+       msgV  = {id:{clave:ts}}  quién ya lo leyó (para que Administración lo vea)
+     ===================================================================== */
+  const msCss = `
+  .ms-host:empty{ display:none; }
+  .ms-ban{ display:flex; align-items:center; gap:12px; width:100%; margin:0 0 12px; padding:13px 14px; border:0; border-radius:20px; color:#fff; font:inherit; text-align:left; background:linear-gradient(135deg,#f5a524,#d9480f); box-shadow:0 10px 24px rgba(217,72,15,.3), inset 0 1px 0 rgba(255,255,255,.28); }
+  .ms-ban:active{ transform:scale(.985); }
+  .ms-ban .ic{ flex:none; width:38px; height:38px; border-radius:50%; background:rgba(255,255,255,.24); display:grid; place-items:center; } .ms-ban .ic svg{ width:21px; height:21px; }
+  .ms-ban .tx{ flex:1; min-width:0; } .ms-ban b{ display:block; font-size:17px; font-weight:800; } .ms-ban em{ display:block; font-style:normal; font-size:12px; opacity:.9; margin-top:1px; }
+  .ms-ban .pv{ display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; margin-top:4px; font-size:15px; line-height:1.3; }
+  .ms-ban i{ width:9px; height:9px; border-right:2px solid currentColor; border-bottom:2px solid currentColor; transform:rotate(-45deg); opacity:.7; flex:none; }
+  .ms-ban.leido{ background:var(--surface,#fff); color:var(--text,#111); box-shadow:none; border:1px solid var(--border,#e5e5ea); } .ms-ban.leido .ic{ background:rgba(245,165,36,.18); color:#e0861a; } .ms-ban.leido em{ color:var(--text-secondary); opacity:1; }
+  #msgOv{ position:fixed; inset:0; z-index:100010; display:flex; align-items:center; justify-content:center; padding:22px; background:rgba(0,0,0,.55); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); animation:msIn .22s ease; }
+  @keyframes msIn{ from{ opacity:0; } to{ opacity:1; } } @keyframes msUp{ from{ opacity:0; transform:translateY(18px) scale(.96); } to{ opacity:1; transform:none; } }
+  .ms-card{ width:100%; max-width:380px; max-height:84vh; display:flex; flex-direction:column; border-radius:26px; overflow:hidden; background:var(--surface,#fff); color:var(--text,#111); box-shadow:0 30px 70px rgba(0,0,0,.5); animation:msUp .3s cubic-bezier(.2,.9,.3,1.1); }
+  .ms-hd{ display:flex; align-items:center; gap:12px; padding:18px 18px 16px; color:#fff; background:linear-gradient(135deg,#f5a524,#d9480f); }
+  .ms-hd .ic{ flex:none; width:44px; height:44px; border-radius:50%; background:rgba(255,255,255,.24); display:grid; place-items:center; } .ms-hd .ic svg{ width:23px; height:23px; }
+  .ms-hd small{ display:block; font-size:11.5px; font-weight:800; letter-spacing:.14em; text-transform:uppercase; opacity:.85; } .ms-hd b{ display:block; font-size:19px; font-weight:800; margin-top:1px; }
+  .ms-bd{ padding:20px 20px 8px; overflow-y:auto; -webkit-overflow-scrolling:touch; } .ms-bd p{ margin:0; font-size:19px; line-height:1.42; white-space:pre-wrap; word-break:break-word; }
+  .ms-ft{ padding:12px 18px 18px; } .ms-ft small{ display:block; margin:0 2px 12px; font-size:12.5px; color:var(--text-secondary); }
+  .ms-ft button{ width:100%; padding:14px; border:0; border-radius:16px; color:#fff; font:inherit; font-size:17px; font-weight:800; background:linear-gradient(135deg,#f5a524,#d9480f); box-shadow:0 8px 18px rgba(217,72,15,.3); } .ms-ft button:active{ transform:scale(.98); }
+  .ms-ta{ min-height:120px; resize:vertical; line-height:1.4; }
+  .ms-p{ display:flex; align-items:center; gap:10px; width:100%; margin-bottom:6px; padding:10px 12px; border:1px solid var(--border,#d1d1d6); border-radius:14px; background:var(--surface,#fff); color:var(--text); font:inherit; text-align:left; }
+  .ms-p .ck{ flex:none; width:22px; height:22px; border-radius:50%; border:2px solid var(--border,#c7c7cc); display:grid; place-items:center; font-size:13px; color:transparent; font-weight:900; }
+  .ms-p.on{ border-color:#e0861a; background:color-mix(in srgb,#f5a524 12%,var(--surface,#fff)); } .ms-p.on .ck{ background:#f5a524; border-color:#f5a524; color:#fff; }
+  .ms-p .t{ flex:1; min-width:0; } .ms-p b{ display:block; font-size:16px; } .ms-p small{ display:block; font-size:12px; color:var(--text-secondary); }
+  .ms-q{ font-size:15px; line-height:1.35; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; white-space:pre-wrap; word-break:break-word; }
+  .ms-m{ margin-top:6px; font-size:12.5px; color:var(--text-secondary); line-height:1.4; } .ms-m b{ color:var(--text); }
+  `;
+  const msSt = document.createElement("style"); msSt.id = "msCss"; msSt.textContent = msCss; document.head.appendChild(msSt);
+
+  const msgsLeer = () => { try { const a = JSON.parse(cfg().msgs); return Array.isArray(a) ? a : []; } catch (_) { return []; } };
+  const msgBase = m => Math.max(+m.ts || 0, +m.rv || 0);
+  const msgLeidoLoc = () => jget("ishop_msg_leido", {});
+  const msgLeido = m => (+msgLeidoLoc()[m.id] || 0) >= msgBase(m);
+  const msgVigente = m => m.dias === 0 ? !msgLeido(m) : m.dias > 0 ? Date.now() < msgBase(m) + m.dias * 864e5 : true;
+  const msgMios = () => { const k = miClave(); return k ? msgsLeer().filter(m => (m.para || []).includes(k) && msgVigente(m)).sort((a, b) => msgBase(b) - msgBase(a)) : []; };
+  const msgDurTxt = m => m.dias === 0 ? "Una sola vez" : m.dias < 0 ? "Hasta que lo quites" : m.dias + (m.dias === 1 ? " día" : " días") + " · vence " + fDia(msgBase(m) + m.dias * 864e5).replace(/ · .*/, "");
+
+  function msgMarcar(m) {
+    const k = miClave(), ahora = Date.now(); if (!k || !m || m.prev) return;
+    const l = msgLeidoLoc(); l[m.id] = ahora; jset("ishop_msg_leido", l);
+    const c = jget(CFG_KEY, {}), v = Object.assign({}, c.msgV); v[m.id] = Object.assign({}, v[m.id], { [k]: ahora }); jset(CFG_KEY, Object.assign(c, { msgV: v }));
+    try { if (typeof window.ishopLimSet === "function") conTiempo(window.ishopLimSet("config", { msgV: { [m.id]: { [k]: ahora } } }), 9000).catch(() => {}); } catch (_) {}
+  }
+
+  function msgAbrir(m) {
+    if (document.getElementById("msgOv")) return;
+    const nuevo = m.prev || !msgLeido(m), ov = document.createElement("div"); ov.id = "msgOv";
+    ov.innerHTML = `<div class="ms-card"><div class="ms-hd"><span class="ic">${IC.aviso}</span><div><small>Aviso</small><b></b></div></div><div class="ms-bd"><p></p></div><div class="ms-ft"><small></small><button type="button">Entendido</button></div></div>`;
+    ov.querySelector(".ms-hd b").textContent = m.de || "Administración";
+    ov.querySelector(".ms-bd p").textContent = m.txt || "";
+    ov.querySelector(".ms-ft small").textContent = fDia(msgBase(m)) + (m.prev ? " · Vista previa" : "");
+    const cerrar = () => { ov.remove(); if (!m.prev) { msgMarcar(m); pintarMsgBanner(); setTimeout(msgRevisar, 300); } };
+    ov.querySelector("button").addEventListener("click", cerrar);
+    if (!nuevo) ov.addEventListener("click", e => { if (e.target === ov) cerrar(); });
+    document.body.appendChild(ov);
+  }
+
+  function pintarMsgBanner(solo) {
+    (solo ? [solo] : Array.from(document.querySelectorAll(".ms-host"))).forEach(h => {
+      h.innerHTML = ""; msgMios().slice(0, 3).forEach(m => {
+        const nuevo = !msgLeido(m), b = document.createElement("button"); b.type = "button"; b.className = "ms-ban" + (nuevo ? "" : " leido");
+        b.innerHTML = `<span class="ic">${IC.aviso}</span><span class="tx"><b>${nuevo ? "Aviso nuevo" : "Aviso"}</b><em>${esc(m.de || "Administración")} · ${esc(fmtFecha(msgBase(m)))}${nuevo ? "" : " · Leído ✓"}</em><span class="pv"></span></span><i></i>`;
+        b.querySelector(".pv").textContent = m.txt || ""; b.addEventListener("click", () => msgAbrir(m)); h.appendChild(b);
+      });
+    });
+  }
+
+  let msgIntentos = 0;
+  function msgRevisar() {
+    if (document.hidden || document.getElementById("msgOv")) return;
+    const m = msgMios().filter(x => !msgLeido(x)).reverse()[0]; if (!m) return;
+    if (document.querySelector(".lim-ov, #pwOv")) { if (msgIntentos++ < 30) setTimeout(msgRevisar, 2000); return; }
+    msgIntentos = 0; msgAbrir(m);
+  }
+  window.addEventListener("ishop-config", () => { pintarMsgBanner(); msgRevisar(); });
+  window.addEventListener("ishop-lim-listo", () => setTimeout(msgRevisar, 800));
+  window.addEventListener("load", () => setTimeout(() => { pintarMsgBanner(); msgRevisar(); }, 1800));
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { pintarMsgBanner(); msgRevisar(); } });
+
+  /* --- Administración → Avisos: escribir, elegir personas, ver quién lo leyó --- */
+  async function abrirAvisosAdmin() {
+    let lista = [], sel = new Set(), onCfg = null;
+    const { body } = capa("Avisos", () => window.removeEventListener("ishop-config", onCfg));
+    const yoK = miClave(), yoN = nombreApp();
+    body.innerHTML = `<p class="ad-note" style="margin:0 2px 12px">Escribe un aviso y elige a quién le sale. Solo lo pueden leer: no pueden responder.</p>
+      <label class="pr-f" style="margin-top:0">Mensaje</label><textarea class="pr-in ms-ta" id="msTxt" placeholder="Escribe el aviso…"></textarea>
+      <label class="pr-f">Cuánto tiempo se queda</label>
+      <select class="pr-sel" id="msDur" style="width:100%">${[["0", "Una sola vez (se quita al leerlo)"], ["1", "1 día (lo pueden volver a abrir)"], ["3", "3 días (lo pueden volver a abrir)"], ["7", "7 días (lo pueden volver a abrir)"], ["-1", "Hasta que yo lo quite"]].map(o => `<option value="${o[0]}" ${o[0] === "3" ? "selected" : ""}>${o[1]}</option>`).join("")}</select>
+      <label class="pr-f">Para quién</label><div id="msGr" class="pr-as" style="margin-bottom:10px"></div><div id="msPe"><p class="av-empty">Cargando…</p></div>
+      <div class="pr-bt"><button type="button" id="msPrev">Vista previa</button><button type="button" class="go" id="msSend">Enviar aviso</button></div>
+      <div class="pr-sec">Enviados</div><div id="msSent"></div>
+      <p class="ad-note">“Volver a mostrar” hace que le salga otra vez a todos los que ya lo leyeron. “Quitar” lo borra de sus pantallas.</p>`;
+    const q = s => body.querySelector(s);
+    const personas = () => { const r = rolesLeer(), out = []; if (yoK) out.push({ k: yoK, n: "Yo · " + (yoN || "prueba"), yo: true }); visibles(lista).forEach(u => { if (u.k && u.k !== yoK && !out.some(z => z.k === u.k)) out.push({ k: u.k, n: u.n }); }); out.forEach(p => { p.r = ROLES.filter(x => (r[x[0]] || []).includes(p.k)).map(x => x[2]); }); return out; };
+    const pintaPe = () => {
+      const ps = personas(), r = rolesLeer(), otros = ps.filter(p => !p.yo);
+      q("#msGr").innerHTML = [["todos", "Todos"]].concat(ROLES.map(x => [x[0], x[1]])).map(g => { const m = otros.filter(p => g[0] === "todos" || (r[g[0]] || []).includes(p.k)); const on = m.length && m.every(p => sel.has(p.k)); return `<button type="button" class="${on ? "on" : ""}" data-g="${g[0]}">${esc(g[1])} (${m.length})</button>`; }).join("");
+      q("#msPe").innerHTML = (yoK ? "" : `<p class="ad-note" style="margin:0 2px 10px">Para probar el aviso en tu teléfono, pon tu nombre en Ajustes.</p>`) + ps.map(p => `<button type="button" class="ms-p ${sel.has(p.k) ? "on" : ""}" data-k="${esc(p.k)}"><span class="ck">✓</span><span class="t"><b>${esc(p.n)}</b>${p.yo ? `<small>Prueba: el aviso te sale a ti</small>` : p.r.length ? `<small>${esc(p.r.join(" · "))}</small>` : ""}</span></button>`).join("");
+    };
+    const pintaEnv = () => {
+      const ms = msgsLeer(), V = cfg().msgV || {};
+      q("#msSent").innerHTML = ms.length ? ms.map(m => { const base = msgBase(m), leyeron = (m.para || []).filter(k => (+(V[m.id] || {})[k] || 0) >= base), faltan = (m.para || []).filter(k => !leyeron.includes(k)), nm = k => (m.nm || {})[k] || k;
+        return `<div class="pr-c"><div class="ms-q">${esc(m.txt)}</div>
+          <div class="ms-m"><b>Para:</b> ${esc((m.para || []).map(nm).join(", "))}<br>${esc(fmtFecha(base))} · ${esc(msgDurTxt(m))}<br><b>Leído por ${leyeron.length} de ${(m.para || []).length}</b>${faltan.length && leyeron.length ? " · falta: " + esc(faltan.map(nm).join(", ")) : ""}</div>
+          <div class="pr-bt"><button type="button" data-rv="${esc(m.id)}">Volver a mostrar</button><button type="button" data-qt="${esc(m.id)}" style="color:#e5392e">Quitar</button></div></div>`; }).join("") : `<p class="av-empty">Todavía no has enviado avisos.</p>`;
+    };
+    const guardar = arr => cfgSet({ msgs: JSON.stringify(arr.slice(0, 40)) });
+    body.addEventListener("click", e => {
+      const t = e.target; let b;
+      if ((b = t.closest("[data-g]"))) { const r = rolesLeer(), m = personas().filter(p => !p.yo && (b.dataset.g === "todos" || (r[b.dataset.g] || []).includes(p.k))); const on = m.length && m.every(p => sel.has(p.k)); m.forEach(p => on ? sel.delete(p.k) : sel.add(p.k)); pintaPe(); }
+      else if ((b = t.closest("[data-k]"))) { sel.has(b.dataset.k) ? sel.delete(b.dataset.k) : sel.add(b.dataset.k); pintaPe(); }
+      else if (t.closest("#msPrev")) { const tx = q("#msTxt").value.trim(); if (!tx) { alert("Escribe el mensaje."); return; } msgAbrir({ id: "prev", txt: tx, de: "Administración", ts: Date.now(), dias: +q("#msDur").value, prev: true }); }
+      else if (t.closest("#msSend")) {
+        const tx = q("#msTxt").value.trim(); if (!tx) { alert("Escribe el mensaje."); return; } if (!sel.size) { alert("Elige al menos a una persona."); return; }
+        const ps = personas(), nm = {}; sel.forEach(k => { const p = ps.find(z => z.k === k); nm[k] = p ? p.n.replace(/^Yo · /, "") : k; });
+        const m = { id: "m" + Date.now().toString(36), ts: Date.now(), rv: 0, txt: tx, de: "Administración", para: Array.from(sel), nm, dias: +q("#msDur").value };
+        const btn = q("#msSend"); btn.disabled = true; btn.textContent = "Enviando…";
+        Promise.resolve(guardar([m].concat(msgsLeer()))).then(() => { btn.disabled = false; btn.textContent = "Enviar aviso"; q("#msTxt").value = ""; sel.clear(); pintaPe(); pintaEnv(); pintarMsgBanner(); msgRevisar(); if (typeof window.ishopSyncToast === "function") window.ishopSyncToast(true, "✓ Aviso enviado a " + m.para.length + (m.para.length === 1 ? " persona" : " personas")); });
+      }
+      else if ((b = t.closest("[data-rv]"))) { if (confirm("¿Volver a mostrar este aviso a todos los destinatarios?")) { guardar(msgsLeer().map(m => m.id === b.dataset.rv ? Object.assign({}, m, { rv: Date.now() }) : m)); pintaEnv(); pintarMsgBanner(); msgRevisar(); } }
+      else if ((b = t.closest("[data-qt]"))) { if (confirm("¿Quitar este aviso de todas las pantallas?")) { guardar(msgsLeer().filter(m => m.id !== b.dataset.qt)); pintaEnv(); pintarMsgBanner(); } }
+    });
+    onCfg = () => pintaEnv(); window.addEventListener("ishop-config", onCfg);
+    pintaPe(); pintaEnv();
+    lista = await usuariosRaw(); pintaPe();
+  }
 
   /* ------------------------------ Título del inicio = nombre de la persona (se acomoda solo si es largo) ------------------------------ */
   window.ishopFitTitle = function (fallback) {
