@@ -3044,6 +3044,46 @@ async function docsCropInk(blob) {
 const DOCS_MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 const docsFechaLarga = (dt, cap) => { const m = DOCS_MESES[dt.getMonth()]; return `${dt.getDate()} de ${cap ? m[0].toUpperCase() + m.slice(1) : m} de ${dt.getFullYear()}`; };
 
+/* Hojas finales del contrato: INE (frente y atrás) y ticket, como si fueran fotocopias (blanco y negro, fondo limpio, contorno). */
+async function docsCopiaFoto(blob, maxPx) {
+  const url = URL.createObjectURL(blob);
+  try {
+    const im = new Image();
+    await new Promise((ok, bad) => { im.onload = ok; im.onerror = bad; im.src = url; });
+    const k = Math.min(1, maxPx / Math.max(im.naturalWidth, im.naturalHeight));
+    const c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
+    const x = c.getContext("2d", { willReadFrequently: true });
+    x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
+    const img = x.getImageData(0, 0, c.width, c.height), px = img.data;
+    for (let i = 0; i < px.length; i += 4) {
+      const g = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+      let v = (g - 55) * (255 / 150); v = v < 0 ? 0 : v > 255 ? 255 : v;   // sube el contraste y aclara el fondo
+      if (v > 225) v = 255;                                                // el papel queda blanco
+      px[i] = px[i + 1] = px[i + 2] = v;
+    }
+    x.putImageData(img, 0, 0);
+    const out = await new Promise(r => c.toBlob(r, "image/jpeg", 0.9));
+    return { bytes: new Uint8Array(await out.arrayBuffer()), w: c.width, h: c.height };
+  } finally { URL.revokeObjectURL(url); }
+}
+async function docsAnexarCopias(pdf, rec) {
+  const { rgb } = PDFLib, LW = 612, LH = 792;
+  const frente = rec.usuarioFrente || rec.usuario, reverso = rec.usuarioReverso, ticket = rec.ticket;
+  const poner = async (page, blob, bx, by, bw, bh, top) => {   // by = arriba de la caja (medido desde arriba)
+    const f = await docsCopiaFoto(blob, 1800), img = await pdf.embedJpg(f.bytes);
+    const e = Math.min(bw / f.w, bh / f.h), w = f.w * e, h = f.h * e, x = bx + (bw - w) / 2, y = LH - by - h;
+    page.drawRectangle({ x: x - 1, y: y - 1, width: w + 2, height: h + 2, borderColor: rgb(0.25, 0.25, 0.25), borderWidth: 0.8 });
+    page.drawImage(img, { x, y, width: w, height: h });
+  };
+  if (frente || reverso) {
+    const pg = pdf.addPage([LW, LH]);
+    if (frente) await poner(pg, frente, 71, 70, 470, 320);
+    if (reverso) await poner(pg, reverso, 71, 420, 470, 320);
+  }
+  if (ticket) { const pg = pdf.addPage([LW, LH]); await poner(pg, ticket, 56, 56, 500, 680); }
+}
+
 async function docsMakePdf(rec) {
   const PDFLib = await docsLoadPdfLib();
   const { PDFDocument, StandardFonts, rgb } = PDFLib;
@@ -3244,6 +3284,7 @@ async function docsMakePdf(rec) {
       pg.drawLine({ start: { x: x0, y: H - bot + 0.6 }, end: { x: x0 + w, y: H - bot + 0.6 }, thickness: 0.6, color: black });
     });
   }
+  try { await docsAnexarCopias(pdf, rec); } catch (e) { console.warn("Copias INE/ticket:", e); }
   return new Blob([await pdf.save()], { type: "application/pdf" });
 }
 async function docsShareContrato(rec, btn) {
