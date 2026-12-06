@@ -135,7 +135,7 @@ async function limGate() {
   limGateAbierto = true;
   limCss();
   const personas = limPersonas(rol), nombreApp = (typeof ishopAjustes === "function" ? ishopAjustes().nombre : "") || "";
-  const ant = limNorm(limViejo(mes)), previo = soloKolaz ? personas.find(p => limNorm(p.nombre) === "kolaz") : personas.find(p => ant && limNorm(p.nombre) === ant) || personas.find(p => limNorm(p.nombre) === limNorm(nombreApp) || limNorm(nombreApp).split(" ")[0] === limNorm(p.nombre));
+  const ant = limNorm(limViejo(mes)), previo = soloKolaz ? personas.find(p => limNorm(p.nombre) === "kolaz") : personas.find(p => ant && limNorm(p.nombre) === ant) || personas.find(p => limNorm(p.nombre) === limNorm(nombreApp)) || personas.find(p => { try { const kc = window.ishopClaveDe; return typeof kc === "function" && kc(nombreApp) && kc(nombreApp) === kc(p.nombre); } catch (_) { return false; } });
   const ov = document.createElement("div"); ov.className = "lim-ov";
   ov.innerHTML = `<div class="lim-card"><h2>Rol de limpieza · ${limEsc(rol.titulo || limTitulo(mes))}</h2>
     <p class="lim-sub">Elige tu nombre, revisa tu mesa y firma para continuar.</p>

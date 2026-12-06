@@ -12,7 +12,7 @@
   "use strict";
   const MAESTRA = "210695";
   const MAX_FOTOS = 3, MAX_HIST = 60;
-  const EXCLUIDOS = ["angel", "paulina", "pau", "r", "omar", "sajib", "sahib", "dimas"];
+  const EXCLUIDOS = ["angel", "paulina", "pau", "r", "paulinasoto", "omar", "sajib", "sahib", "dimas"];
   const SEL_KEY = "ishop_avisos_personas", CFG_KEY = "ishop_cfg";
   const DIAS = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
   const MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
@@ -46,6 +46,8 @@
     const t = norm(n).split(" ").filter(Boolean);
     if (!t.length) return "";
     if (t[0] === "carlos" && t[1] && t[1][0] === "c") return "kolaz";
+    if ((t[0] === "r" && t[1] === "pau") || (t[0] === "paulina" && t[1] === "soto")) return "paulinasoto";   // Paulina Soto (accesorios/cajera) = R. Pau: persona distinta de Paulina (Pau, vendedora)
+    if (t.length === 1 && t[0] === "pau") return "paulina";
     const a = alias()[t[0]];
     return norm(a || t[0]).split(" ")[0];
   }
@@ -497,7 +499,7 @@
        limBloq = {m:{persona:"f"|"n"|"l"}, rs:{persona:ts}, rolv:ts}   (ver limpieza.js)
      ===================================================================== */
   window.ishopClaveDe = claveDe;
-  const ROLES = [["vendedores", "Vendedores", "Vendedor"], ["gerencia", "Gerencia", "Gerencia"], ["bodega", "Bodega", "Bodega"], ["cajeros", "Cajeros", "Cajero"]];
+  const ROLES = [["vendedores", "Vendedores", "Vendedor"], ["gerencia", "Gerencia", "Gerencia"], ["bodega", "Bodega", "Bodega"], ["cajeros", "Cajeros", "Cajero"], ["accesorios", "Accesorios", "Accesorios"]];
   const rolesLeer = () => { try { const r = JSON.parse(cfg().roles); if (r && typeof r === "object") return r; } catch (_) {} return {}; };
   const usrDel = () => { try { const a = JSON.parse(cfg().usrDel); if (Array.isArray(a)) return a; } catch (_) {} return ["mari"]; };
   const bloqLeer = () => { try { return JSON.parse(cfg().limBloq || "{}") || {}; } catch (_) { return {}; } };
@@ -523,7 +525,14 @@
   async function abrirUsuarios2() {
     const { body } = capa("Usuarios"); let lista = [], filtro = "todos";
     body.innerHTML = `<p class="av-empty">Cargando…</p>`;
+    const migrar = () => {   // una sola vez: lo que estaba marcado en "paulina" era de Paulina Soto (cajera); Paulina (Android) pasa a Vendedor
+      const r = rolesLeer(); if (r.mig1) return;
+      const a = ["bodega", "cajeros", "gerencia"].filter(id => (r[id] || []).includes("paulina"));
+      if (a.length) { a.forEach(id => { r[id] = r[id].filter(k => k !== "paulina"); if (!r[id].includes("paulinasoto")) r[id].push("paulinasoto"); }); r.vendedores = (r.vendedores || []).slice(); if (!r.vendedores.includes("paulina")) r.vendedores.push("paulina"); }
+      r.mig1 = 1; cfgSet({ roles: JSON.stringify(r) });
+    };
     const pinta = () => {
+      migrar();
       const r = rolesLeer(), vis = visibles(lista), del = usrDel();
       const en = (id, u) => (r[id] || []).includes(u.k), show = filtro === "todos" ? vis : vis.filter(u => en(filtro, u));
       const elim = lista.filter(u => del.includes(u.f));
@@ -559,7 +568,9 @@
       if (!fija.asesores.some(a => nm(a) === "uri")) { fija.asesores.unshift("Uri"); cambios.push("Uri entra a la 15 y 16"); }
     }
     const m14 = mesas.find(m => m.mesa === "14");
-    if (m14 && !m14.asesores.some(a => ["pau", "paulina"].includes(nm(a)))) { m14.asesores.push(pau || "Pau"); cambios.push("Pau pasa a la mesa 14"); }
+    if (m14 && !m14.asesores.some(a => ["pau", "paulina"].includes(nm(a)))) { m14.asesores.push("Paulina"); cambios.push("Paulina pasa a la mesa 14"); }
+    else if (m14) { const q = m14.asesores.findIndex(a => nm(a) === "pau"); if (q >= 0) { m14.asesores[q] = "Paulina"; cambios.push("Pau se llamará Paulina en la mesa 14"); } }
+    if (fija && !fija.asesores.some(a => ["r pau", "paulina soto"].includes(nm(a)))) { fija.asesores.push("R. Pau"); cambios.push("R. Pau (Paulina Soto) se queda en la 15 y 16"); }
     if (!cambios.length) { alert("El rol de diciembre ya tiene estos cambios."); return; }
     mesas.sort((a, b) => LIM_ORDEN.indexOf(a.mesa) - LIM_ORDEN.indexOf(b.mesa));
     try { await conTiempo(window.ishopLimSet("rol_" + mes, { titulo: rol.titulo || limTitulo(mes), mesas: JSON.stringify(mesas) }), 9000); } catch (e) { alert("No se pudo guardar (" + ((e && (e.code || e.message)) || "error") + ")."); return; }
