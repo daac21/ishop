@@ -171,6 +171,18 @@
 
   /* ------------------------------ Contraseñas ------------------------------ */
   const coincide = (txt, lista) => { const n = norm(txt); return !!n && (txt === MAESTRA || (lista || []).some(p => norm(p) === n)); };
+  /* Face ID (solo el teléfono de Dani): llave del equipo (WebAuthn) que se activa tras entrar una vez con la contraseña maestra */
+  const fidElegible = () => { try { return claveDe(nombreApp()) === "dani" && !!window.PublicKeyCredential && !!navigator.credentials && window.isSecureContext !== false; } catch (_) { return false; } };
+  const fidId = () => { try { return localStorage.getItem("ishop_fid") || ""; } catch (_) { return ""; } };
+  const fidB64 = b => btoa(String.fromCharCode.apply(null, Array.from(new Uint8Array(b))));
+  const fidDe64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
+  async function fidUsar() {
+    try { const id = fidId(); if (!id) return false; const r = await navigator.credentials.get({ publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), allowCredentials: [{ type: "public-key", id: fidDe64(id), transports: ["internal"] }], userVerification: "required", timeout: 60000 } }); return !!r; } catch (_) { return false; }
+  }
+  async function fidCrear() {
+    try { const c = await navigator.credentials.create({ publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), rp: { name: "iShop Tools" }, user: { id: crypto.getRandomValues(new Uint8Array(16)), name: "dani", displayName: "Dani" }, pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }], authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required", residentKey: "preferred" }, attestation: "none", timeout: 60000 } }); if (c && c.rawId) { localStorage.setItem("ishop_fid", fidB64(c.rawId)); return true; } } catch (_) {}
+    return false;
+  }
   async function pedirClave(ok, destino) {
     if (!window.__ishopOK) window.__ishopOK = {};
     if (window.__ishopOK[destino]) { ok(); return; }
@@ -179,15 +191,26 @@
     ov.innerHTML = `<div class="pw-box"><b>${titulo}</b><p>Escribe la contraseña para entrar.</p>
       <input class="pw-in" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" ${destino === "admin" ? 'inputmode="numeric" maxlength="12"' : ""} aria-label="Contraseña">
       <div class="pw-err" hidden>Contraseña incorrecta</div>
+      ${fidElegible() && fidId() ? `<button type="button" class="fid" style="width:100%;margin-top:10px;padding:12px;border:0;border-radius:14px;background:var(--accent,#0071e3);color:#fff;font:inherit;font-size:16px;font-weight:700">Usar Face ID</button>` : ""}
       <div class="pw-btns"><button type="button" class="no">Cancelar</button><button type="button" class="go">Entrar</button></div></div>`;
     document.body.appendChild(ov);
     const inp = ov.querySelector("input"), err = ov.querySelector(".pw-err"), box = ov.querySelector(".pw-box"), go = ov.querySelector(".go");
     setTimeout(() => inp.focus(), 60);
     const valida = v => destino === "admin" ? v === MAESTRA : coincide(v, cfg()[destino]);
     const entrar = () => { window.__ishopOK[destino] = true; ov.remove(); ok(); };
+    const fidBtn = ov.querySelector(".fid"), fidIr = async () => { if (await fidUsar()) entrar(); };
+    if (fidBtn) { fidBtn.addEventListener("click", fidIr); setTimeout(fidIr, 250); }
+    const ofrecerFid = () => {   // tras entrar a Administración con la contraseña maestra: ofrece activar Face ID en este teléfono
+      let no = ""; try { no = localStorage.getItem("ishop_fid_no") || ""; } catch (_) {}
+      if (destino !== "admin" || !fidElegible() || fidId() || no) return false;
+      box.innerHTML = `<b>Face ID</b><p>¿Activar Face ID en este teléfono para entrar sin escribir la contraseña?</p><div class="pw-btns"><button type="button" class="no">Ahora no</button><button type="button" class="go">Activar</button></div>`;
+      box.querySelector(".no").addEventListener("click", () => { try { localStorage.setItem("ishop_fid_no", "1"); } catch (_) {} entrar(); });
+      box.querySelector(".go").addEventListener("click", async () => { await fidCrear(); entrar(); });
+      return true;
+    };
     const probar = async () => {
       const v = inp.value;
-      if (valida(v)) { entrar(); return; }
+      if (valida(v)) { if (!ofrecerFid()) entrar(); return; }
       go.disabled = true;   // por si la contraseña es nueva y este teléfono aún no la bajó: se consulta una vez
       try { if (destino !== "admin" && typeof window.ishopLimGet === "function") { const d = await window.ishopLimGet("config"); if (d) { jset(CFG_KEY, Object.assign(jget(CFG_KEY, {}), d)); avisarCfg(); } } } catch (_) {}
       go.disabled = false;
