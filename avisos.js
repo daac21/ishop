@@ -251,6 +251,7 @@
     const wrap = document.createElement("div"); wrap.className = "ad-page";
     wrap.innerHTML = `<div class="ad-hero"><h2>Administración</h2><p>Accesos y ajustes para todo el equipo.</p></div>`;
     wrap.appendChild(dsRow({ icon: IC.users, jw: "blue", label: "Usuarios", sub: "Quién usa la app", onClick: abrirUsuarios2 }));
+    wrap.appendChild(dsRow({ icon: IC.admin, jw: "green", label: "Contratos", sub: cfg().contratosOk === true ? "Desbloqueados: captura de datos y PDF" : "Bloqueados: solo fotos", onClick: abrirContratos }));
     wrap.appendChild(dsRow({ icon: IC.aviso, jw: "amber", label: "Avisos", sub: "Mensajes para el equipo (solo lectura)", onClick: abrirAvisosAdmin }));
     wrap.appendChild(dsRow({ icon: IC.bodega, jw: "amber", label: "Bodega", sub: "Contraseñas para entrar", onClick: () => navigate({ screen: "adminAcceso", target: "bodega", title: "Bodega" }) }));
     wrap.appendChild(dsRow({ icon: IC.aviso, jw: "rose", label: "Accesorios", sub: "Contraseñas y usuarios", onClick: () => navigate({ screen: "adminAcceso", target: "accesorios", title: "Accesorios" }) }));
@@ -1069,6 +1070,19 @@
   window.addEventListener("ishop-lim-listo", () => setTimeout(msgRevisar, 800));
   window.addEventListener("load", () => setTimeout(() => { pintarMsgBanner(); msgRevisar(); }, 1800));
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { pintarMsgBanner(); msgRevisar(); } });
+
+  /* --- Administración → Contratos: desbloquear la captura de datos y los PDF en todos los teléfonos --- */
+  function abrirContratos() {
+    const { body } = capa("Contratos", () => window.removeEventListener("ishop-config", pinta));
+    function pinta() {
+      const on = cfg().contratosOk === true;
+      body.innerHTML = `<div class="pr-c"><div class="pr-h"><div class="t"><b>${on ? "Contratos desbloqueados" : "Contratos bloqueados"}</b><small>${on ? "Todos pueden capturar datos, firmar y generar los PDF." : "Registros solo permite tomar las fotos."}</small></div></div>
+        <div class="pr-bt"><button type="button" class="go" id="ctTog" ${on ? 'style="background:rgba(120,120,128,.16);color:inherit"' : ""}>${on ? "Volver a bloquear" : "Desbloquear contratos"}</button></div></div>
+        <p class="ad-note">Aplica a todos los teléfonos al momento. No borra firmas, registros ni fotos. El formato de Trade In por cancelación siempre está abierto.</p>`;
+      body.querySelector("#ctTog").addEventListener("click", () => { cfgSet({ contratosOk: !on }); pinta(); });
+    }
+    window.addEventListener("ishop-config", pinta); pinta();
+  }
 
   /* --- Administración → Avisos: escribir, elegir personas, ver quién lo leyó --- */
   async function abrirAvisosAdmin() {

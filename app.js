@@ -3512,13 +3512,13 @@ function docsBaseHtml(tc) {
 }
 
 /* Por ahora Registros es solo para tomar las fotos: los campos de datos están bloqueados.
-   Para volver a abrirlos, cambia esto a false. */
-const REGISTROS_SOLO_FOTOS = true;
+   Se abren desde Administración → Contratos (desbloquear / volver a bloquear, para todos los teléfonos). */
+const registrosSoloFotos = () => { try { return JSON.parse(localStorage.getItem("ishop_cfg") || "{}").contratosOk !== true; } catch (_) { return true; } };
 
 function buildDocs() {
   const ti = docsDraft.programa === "Trade In";
   const tc = docsDraft.programa === DOCS_TC;
-  const bloqueado = REGISTROS_SOLO_FOTOS && !tc;   // el formato de cancelación sí lleva captura de datos
+  const bloqueado = registrosSoloFotos() && !tc;   // el formato de cancelación sí lleva captura de datos
   const wrap = document.createElement("div");
   wrap.className = "docs-page";
   wrap.innerHTML = `
