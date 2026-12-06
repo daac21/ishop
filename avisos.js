@@ -652,6 +652,7 @@
     const hub = () => {
       host.innerHTML = `<div class="ad-hero"><h2>Accesorios</h2><p>Elige un apartado.</p></div>`;
       host.appendChild(dsRow({ icon: IC.aviso, jw: "rose", label: "Limpieza", sub: "Avisos y registro por persona", onClick: lista }));
+      host.appendChild(dsRow({ icon: IC.users, jw: "blue", label: "Especialistas de accesorios", sub: "Check-list y accesorios por día", onClick: () => { if (window.ishopEspecialistas) window.ishopEspecialistas(); } }));
     };
     const lista = () => {
       host.innerHTML = ""; const w = buildAvisosLista();
