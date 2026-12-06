@@ -225,29 +225,39 @@
   window.buildAdmin = function () {
     const wrap = document.createElement("div"); wrap.className = "ad-page";
     wrap.innerHTML = `<div class="ad-hero"><h2>Administración</h2><p>Accesos y ajustes para todo el equipo.</p></div>`;
-    wrap.appendChild(dsRow({ icon: IC.users, jw: "blue", label: "Usuarios", sub: "Quién usa la app", onClick: () => { if (window.ishopAbrirUsuarios) window.ishopAbrirUsuarios(); } }));
+    wrap.appendChild(dsRow({ icon: IC.users, jw: "blue", label: "Usuarios", sub: "Quién usa la app", onClick: abrirUsuarios2 }));
     wrap.appendChild(dsRow({ icon: IC.bodega, jw: "amber", label: "Bodega", sub: "Contraseñas para entrar", onClick: () => navigate({ screen: "adminAcceso", target: "bodega", title: "Bodega" }) }));
-    wrap.appendChild(dsRow({ icon: IC.aviso, jw: "rose", label: "Accesorios", sub: "Contraseñas para entrar", onClick: () => navigate({ screen: "adminAcceso", target: "accesorios", title: "Accesorios" }) }));
+    wrap.appendChild(dsRow({ icon: IC.aviso, jw: "rose", label: "Accesorios", sub: "Contraseñas y usuarios", onClick: () => navigate({ screen: "adminAcceso", target: "accesorios", title: "Accesorios" }) }));
     wrap.appendChild(dsRow({ icon: IC.ger, jw: "amber", label: "Gerencia", sub: "Contraseñas para entrar", onClick: () => navigate({ screen: "adminAcceso", target: "gerencia", title: "Gerencia" }) }));
+    wrap.appendChild(dsRow({ icon: IC.aviso, jw: "violet", label: "Bloqueo limpieza", sub: "Quién firma, quién entra directo", onClick: abrirBloqueo }));
+    wrap.appendChild(dsRow({ icon: IC.admin, jw: "blue", label: "Control", sub: "Tickets y borrado programado", onClick: abrirControl }));
     wrap.appendChild(dsRow({ icon: IC.tema, jw: "green", label: "Temas", sub: "Activar o desactivar", onClick: () => navigate({ screen: "adminTemas", title: "Temas" }) }));
     wrap.appendChild(dsRow({ icon: IC.audio, jw: "violet", label: "Audio", sub: "Activar o desactivar", onClick: () => navigate({ screen: "adminAudio", title: "Audio" }) }));
     return wrap;
   };
 
   window.buildAdminAcceso = function (target) {
+    if (target === "accesorios") {   // Administración → Accesorios: Contraseñas | Usuarios
+      const hub = document.createElement("div"); hub.className = "ad-page";
+      hub.innerHTML = `<div class="ad-hero"><h2>Accesorios</h2><p>Contraseñas de entrada y usuarios.</p></div>`;
+      hub.appendChild(dsRow({ icon: IC.admin, jw: "amber", label: "Contraseñas", sub: "Quién puede entrar a Accesorios", onClick: () => navigate({ screen: "adminAcceso", target: "accesorios-pw", title: "Contraseñas" }) }));
+      hub.appendChild(dsRow({ icon: IC.users, jw: "blue", label: "Usuarios", sub: "Vendedores, gerencia, bodega, cajeros", onClick: abrirUsuarios2 }));
+      return hub;
+    }
+    const kT = target === "accesorios-pw" ? "accesorios" : target;
     const nom = target === "bodega" ? "Bodega" : target === "gerencia" ? "Gerencia" : "Accesorios";
     const wrap = document.createElement("div"); wrap.className = "ad-page";
     wrap.innerHTML = `<div class="ad-hero"><h2>${nom}</h2><p>Cualquiera de estas contraseñas deja entrar a ${nom} desde el menú. Pueden ser números o un nombre (ej. Maricarmen, Omar).</p></div><div class="pwl" id="pwl"></div>
       <div class="pwl-add"><input type="text" id="pwNew" placeholder="Nueva contraseña o nombre" autocomplete="off" autocapitalize="off"><button type="button" id="pwAdd">Agregar</button></div>
       <p class="ad-note">La contraseña maestra (la de Administración) siempre funciona. Los cambios llegan a todos los teléfonos.</p>`;
     const pinta = () => {
-      const l = cfg()[target] || [], h = wrap.querySelector("#pwl"); h.innerHTML = l.length ? "" : `<p class="av-empty">Todavía no hay contraseñas guardadas.</p>`;
-      l.forEach((p, i) => { const r = document.createElement("div"); r.className = "pwl-r"; r.innerHTML = `<span></span><button type="button" aria-label="Quitar">✕</button>`; r.querySelector("span").textContent = p; r.querySelector("button").addEventListener("click", () => { const a = (cfg()[target] || []).slice(); a.splice(i, 1); cfgSet({ [target]: a }); pinta(); }); h.appendChild(r); });
+      const l = cfg()[kT] || [], h = wrap.querySelector("#pwl"); h.innerHTML = l.length ? "" : `<p class="av-empty">Todavía no hay contraseñas guardadas.</p>`;
+      l.forEach((p, i) => { const r = document.createElement("div"); r.className = "pwl-r"; r.innerHTML = `<span></span><button type="button" aria-label="Quitar">✕</button>`; r.querySelector("span").textContent = p; r.querySelector("button").addEventListener("click", () => { const a = (cfg()[kT] || []).slice(); a.splice(i, 1); cfgSet({ [kT]: a }); pinta(); }); h.appendChild(r); });
     };
     const agregar = () => {
       const i = wrap.querySelector("#pwNew"), v = i.value.trim(); if (!v) return;
-      const a = (cfg()[target] || []).slice(); if (!a.some(p => norm(p) === norm(v))) a.push(v);
-      i.value = ""; cfgSet({ [target]: a }); pinta();
+      const a = (cfg()[kT] || []).slice(); if (!a.some(p => norm(p) === norm(v))) a.push(v);
+      i.value = ""; cfgSet({ [kT]: a }); pinta();
     };
     wrap.querySelector("#pwAdd").addEventListener("click", agregar);
     wrap.querySelector("#pwNew").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); agregar(); } });
@@ -310,10 +320,10 @@
     const mapa = {};
     const add = (n, pref) => { const k = claveDe(n); if (!k) return; if (!mapa[k] || pref) mapa[k] = { k, n: String(n).trim() }; };
     try { if (typeof limRol === "function") { const rol = await limRol(limMesActual()); if (rol) limPersonas(rol).forEach(p => add(p.nombre, true)); } } catch (_) {}
-    try { if (typeof window.ishopLimGet === "function") { const r = await window.ishopLimGet("usuarios"), d = (r && r.d) || {}; Object.keys(d).forEach(i => { if (d[i] && d[i].n) add(d[i].n, false); }); } } catch (_) {}
+    try { if (typeof window.ishopLimGet === "function") { const r = await window.ishopLimGet("usuarios"), d = (r && r.d) || {}; Object.keys(d).forEach(i => { if (d[i] && d[i].n && !usrDel().includes(norm(d[i].n))) add(d[i].n, false); }); } } catch (_) {}
     return Object.values(mapa).sort((a, b) => a.n.localeCompare(b.n, "es"));
   }
-  const activa = (k, sel) => (k in sel) ? !!sel[k] : !EXCLUIDOS.includes(k);
+  const activa = (k, sel) => { if (k in sel) return !!sel[k]; const v = rolesLeer().vendedores; return v && v.length ? v.includes(k) : !EXCLUIDOS.includes(k); };
   const estadoTxt = e => e.ok === 1 ? "Limpió" : e.ok === 0 ? "No limpió" : "Pendiente";
   const estadoCls = e => e.ok === 1 ? "g" : e.ok === 0 ? "r" : "n";
 
@@ -479,6 +489,181 @@
   window.addEventListener("load", () => setTimeout(iniciar, 800));
   document.addEventListener("visibilitychange", () => { if (!document.hidden) iniciar(); });
 
+  /* =====================================================================
+     Roles de usuarios · usuarios eliminados · Bloqueo limpieza · Control · Avisos activos
+     Todo se guarda en el documento de configuración compartido (limpieza/config): sin oyentes nuevos.
+       roles   = {vendedores:[claves], gerencia:[], bodega:[], cajeros:[]}
+       usrDel  = nombres (normalizados) que se ocultan de todas las listas (no borra registros ni firmas)
+       limBloq = {m:{persona:"f"|"n"|"l"}, rs:{persona:ts}, rolv:ts}   (ver limpieza.js)
+     ===================================================================== */
+  window.ishopClaveDe = claveDe;
+  const ROLES = [["vendedores", "Vendedores", "Vendedor"], ["gerencia", "Gerencia", "Gerencia"], ["bodega", "Bodega", "Bodega"], ["cajeros", "Cajeros", "Cajero"]];
+  const rolesLeer = () => { try { const r = JSON.parse(cfg().roles); if (r && typeof r === "object") return r; } catch (_) {} return {}; };
+  const usrDel = () => { try { const a = JSON.parse(cfg().usrDel); if (Array.isArray(a)) return a; } catch (_) {} return ["mari"]; };
+  const bloqLeer = () => { try { return JSON.parse(cfg().limBloq || "{}") || {}; } catch (_) { return {}; } };
+  const bloqGuardar = o => cfgSet({ limBloq: JSON.stringify(o) });
+
+  function capa(titulo, alCerrar) {
+    const ov = document.createElement("div"); ov.className = "pr-ov";
+    ov.innerHTML = `<div class="top"><b></b><button type="button" class="x">Cerrar</button></div><div class="body"></div>`;
+    ov.querySelector("b").textContent = titulo;
+    ov.querySelector(".x").addEventListener("click", () => { ov.remove(); if (alCerrar) alCerrar(); });
+    document.body.appendChild(ov); return { ov, body: ov.querySelector(".body") };
+  }
+  async function usuariosRaw() {   // 1 lectura del documento "usuarios" (igual que antes) + nombres del rol del mes
+    const m = {};
+    const add = (n, t, p, ros) => { const f = norm(n); if (!f) return; const g = m[f] || (m[f] = { n: String(n).trim(), f, k: claveDe(n), t: 0, p: "", ros: false }); if (t >= g.t) { g.t = t; if (p) g.p = p; } if (ros) { g.ros = true; g.n = String(n).trim(); } };
+    try { if (typeof limRol === "function") { const rol = await limRol(limMesActual()); if (rol) limPersonas(rol).forEach(x => add(x.nombre, 0, "", true)); } } catch (_) {}
+    try { if (typeof window.ishopLimGet === "function") { const r = await window.ishopLimGet("usuarios"), d = (r && r.d) || {}; Object.keys(d).forEach(i => { const u = d[i]; if (u && u.n) add(u.n, u.t || 0, u.p, false); }); } } catch (_) {}
+    return Object.values(m).sort((a, b) => a.n.localeCompare(b.n, "es"));
+  }
+  const visibles = lista => { const del = usrDel(); return lista.filter(u => !del.includes(u.f) && !(u.ros && u.t === 0 && lista.some(z => z !== u && z.k === u.k && z.t > 0 && !del.includes(z.f)))); };
+
+  /* --- Administración → Usuarios: roles y eliminar --- */
+  async function abrirUsuarios2() {
+    const { body } = capa("Usuarios"); let lista = [], filtro = "todos";
+    body.innerHTML = `<p class="av-empty">Cargando…</p>`;
+    const pinta = () => {
+      const r = rolesLeer(), vis = visibles(lista), del = usrDel();
+      const en = (id, u) => (r[id] || []).includes(u.k), show = filtro === "todos" ? vis : vis.filter(u => en(filtro, u));
+      const elim = lista.filter(u => del.includes(u.f));
+      body.innerHTML = `<div class="pr-as" style="margin-bottom:12px">${[["todos", "Todos (" + vis.length + ")"]].concat(ROLES.map(x => [x[0], x[1] + " (" + vis.filter(u => en(x[0], u)).length + ")"])).map(x => `<button type="button" class="${filtro === x[0] ? "on" : ""}" data-f="${x[0]}">${esc(x[1])}</button>`).join("")}</div>
+        ${show.map(u => `<div class="pr-u"><div class="pr-uh"><div class="t"><b>${esc(u.n)}</b><small>${esc([u.p, u.t ? fmtFecha(u.t) : ""].filter(Boolean).join(" · ") || "Rol de limpieza")}</small></div><button type="button" class="pr-x" data-del="${esc(u.f)}" aria-label="Eliminar usuario">✕</button></div>
+          <div class="pr-rl">${ROLES.map(x => `<button type="button" class="${en(x[0], u) ? "on" : ""}" data-r="${x[0]}" data-k="${esc(u.k)}">${esc(x[2])}</button>`).join("")}</div></div>`).join("") || `<p class="av-empty">No hay personas en este grupo.</p>`}
+        ${elim.length ? `<div class="pr-sec">Eliminados</div>${elim.map(u => `<div class="pr-v"><div class="t"><b>${esc(u.n)}</b></div><button type="button" style="width:auto;padding:0 12px;border-radius:12px;background:rgba(120,120,128,.16);color:inherit" data-rest="${esc(u.f)}">Restaurar</button></div>`).join("")}` : ""}
+        <p class="ad-note">Eliminar solo oculta el nombre de las listas; no borra firmas ni registros. Los grupos sirven para elegir quién sale por defecto en Accesorios.</p>`;
+    };
+    body.addEventListener("click", e => {
+      const t = e.target; let b;
+      if ((b = t.closest("[data-f]"))) { filtro = b.dataset.f; pinta(); }
+      else if ((b = t.closest("[data-r]"))) { const r = rolesLeer(), a = (r[b.dataset.r] || []).slice(), i = a.indexOf(b.dataset.k); if (i >= 0) a.splice(i, 1); else a.push(b.dataset.k); r[b.dataset.r] = a; cfgSet({ roles: JSON.stringify(r) }); pinta(); }
+      else if ((b = t.closest("[data-del]"))) { const u = lista.find(z => z.f === b.dataset.del); if (u && confirm("¿Eliminar a “" + u.n + "” de las listas? (se puede restaurar)")) { const d = usrDel().slice(); d.push(u.f); cfgSet({ usrDel: JSON.stringify(d) }); pinta(); } }
+      else if ((b = t.closest("[data-rest]"))) { cfgSet({ usrDel: JSON.stringify(usrDel().filter(f => f !== b.dataset.rest)) }); pinta(); }
+    });
+    lista = await usuariosRaw(); pinta();
+  }
+
+  /* --- Administración → Bloqueo limpieza + cambio del rol de diciembre --- */
+  async function aplicarDic() {
+    const mes = "2026-12";
+    if (typeof limRol !== "function" || typeof window.ishopLimSet !== "function") { alert("Todavía no hay conexión con Firebase. Intenta en unos segundos."); return; }
+    const rol = await limRol(mes); if (!rol) { alert("No encontré el rol de diciembre."); return; }
+    const nm = x => norm(x), mesas = rol.mesas.map(m => ({ mesa: m.mesa, asesores: m.asesores.slice() }));
+    const cambios = [];
+    const i = mesas.findIndex(m => m.mesa === "13y14");
+    if (i >= 0) { const as = mesas[i].asesores; mesas.splice(i, 1, { mesa: "13", asesores: as.slice(0, 1) }, { mesa: "14", asesores: as.slice(1) }); cambios.push("13 y 14 → mesas separadas"); }
+    let pau = null; const fija = mesas.find(m => m.mesa === "15y16");
+    if (fija) {
+      const j = fija.asesores.findIndex(a => ["pau", "paulina"].includes(nm(a)));
+      if (j >= 0) { pau = fija.asesores.splice(j, 1)[0]; cambios.push("Pau sale de la 15 y 16"); }
+      if (!fija.asesores.some(a => nm(a) === "uri")) { fija.asesores.unshift("Uri"); cambios.push("Uri entra a la 15 y 16"); }
+    }
+    const m14 = mesas.find(m => m.mesa === "14");
+    if (m14 && !m14.asesores.some(a => ["pau", "paulina"].includes(nm(a)))) { m14.asesores.push(pau || "Pau"); cambios.push("Pau pasa a la mesa 14"); }
+    if (!cambios.length) { alert("El rol de diciembre ya tiene estos cambios."); return; }
+    mesas.sort((a, b) => LIM_ORDEN.indexOf(a.mesa) - LIM_ORDEN.indexOf(b.mesa));
+    try { await conTiempo(window.ishopLimSet("rol_" + mes, { titulo: rol.titulo || limTitulo(mes), mesas: JSON.stringify(mesas) }), 9000); } catch (e) { alert("No se pudo guardar (" + ((e && (e.code || e.message)) || "error") + ")."); return; }
+    try { localStorage.setItem("ishop_lim_rol_" + mes, JSON.stringify({ titulo: rol.titulo, mesas })); } catch (_) {}
+    const b = bloqLeer(), ts = Date.now(); b.rolv = ts; b.m = Object.assign({}, b.m); b.rs = Object.assign({}, b.rs);
+    ["paulina", "pau"].forEach(k => { b.m[k] = "f"; b.rs[k] = ts; });   // a Pau le vuelve a salir la firma (una sola vez)
+    bloqGuardar(b);
+    alert("Listo:\n• " + cambios.join("\n• ") + "\n\nLas firmas ya capturadas no se tocaron. A Paulina le saldrá la firma la próxima vez que abra la app.");
+  }
+  async function abrirBloqueo() {
+    const { body } = capa("Bloqueo limpieza"); let lista = [];
+    body.innerHTML = `<p class="av-empty">Cargando…</p>`;
+    const pinta = () => {
+      const b = bloqLeer(), m = b.m || {}, vis = []; visibles(lista).forEach(u => { if (!vis.some(z => z.k === u.k)) vis.push(u); });
+      body.innerHTML = `<p class="ad-note" style="margin:0 2px 12px">La lista de firma que sale el día 1 de cada mes. Elige para cada persona cómo entra.</p>
+        ${vis.map(u => { const v = m[u.k] || ""; return `<div class="pr-u"><div class="pr-uh"><div class="t"><b>${esc(u.n)}</b></div><select class="pr-sel" data-bk="${esc(u.k)}"><option value="" ${v === "" ? "selected" : ""}>Automático</option><option value="f" ${v === "f" ? "selected" : ""}>Pedir firma</option><option value="n" ${v === "n" ? "selected" : ""}>Solo su nombre</option><option value="l" ${v === "l" ? "selected" : ""}>Entra directo</option></select></div>
+          ${v === "f" ? `<div class="pr-rl"><button type="button" data-rs="${esc(u.k)}">Pedir firma de nuevo</button></div>` : ""}</div>`; }).join("")}
+        <div class="pr-sec">Rol de diciembre</div>
+        <div class="pr-c"><div class="pr-h"><div class="t"><b>Mesas 13 y 14 separadas</b><small>13 queda sola · 14 para Pau · en la 15 y 16 entra Uri y sale Pau. No borra ninguna firma.</small></div></div><div class="pr-bt"><button type="button" class="go" data-dic="1">Aplicar cambio</button></div></div>`;
+    };
+    body.addEventListener("change", e => { const s = e.target.closest("[data-bk]"); if (!s) return; const b = bloqLeer(); b.m = Object.assign({}, b.m); if (s.value) b.m[s.dataset.bk] = s.value; else delete b.m[s.dataset.bk]; bloqGuardar(b); pinta(); });
+    body.addEventListener("click", e => {
+      const r = e.target.closest("[data-rs]"), d = e.target.closest("[data-dic]");
+      if (r) { const b = bloqLeer(); b.rs = Object.assign({}, b.rs); b.rs[r.dataset.rs] = Date.now(); bloqGuardar(b); alert("Listo: le pedirá la firma la próxima vez que abra la app."); }
+      else if (d && confirm("¿Aplicar el cambio al rol de diciembre?")) aplicarDic();
+    });
+    lista = await usuariosRaw(); pinta();
+  }
+
+  /* --- Administración → Control: tickets de AppleCare (promociones) --- */
+  function tkPurgar(dias) {   // dias = 0 → todos
+    const v = ventasLeer(), corte = Date.now() - dias * 864e5; let n = 0;
+    Object.entries(v).forEach(([id, x]) => { if (x && x.tk && !x.tkx && (dias === 0 || x.ts < corte) && typeof window.ishopLimSet === "function") { n++; conTiempo(window.ishopLimSet("tk_" + id, { img: "" }), 9000).catch(() => {}); ventaSet(id, Object.assign({}, x, { tkx: 1 })); } });
+    return n;
+  }
+  function tkAuto() {   // 1 vez al día por teléfono; solo escribe si hay tickets vencidos
+    const d = +cfg().tkDias || 0, hoy = new Date().toDateString(); if (!d) return;
+    try { if (localStorage.getItem("ishop_tk_auto") === hoy) return; localStorage.setItem("ishop_tk_auto", hoy); } catch (_) {}
+    tkPurgar(d);
+  }
+  window.addEventListener("load", () => setTimeout(tkAuto, 6000));
+  function abrirControl() {
+    const { body } = capa("Control");
+    const pinta = () => {
+      const d = +cfg().tkDias || 0, n = Object.values(ventasLeer()).filter(x => x && x.tk && !x.tkx).length;
+      body.innerHTML = `<div class="pr-sec" style="margin-top:0">Tickets de AppleCare (promociones de horas)</div>
+        <div class="pr-c"><div class="pr-h"><div class="t"><b>Guardar tickets durante</b><small>${n} ${n === 1 ? "ticket guardado" : "tickets guardados"} ahora</small></div><select class="pr-sel" id="ctDias">${[[0, "Siempre"], [7, "7 días"], [15, "15 días"], [30, "30 días"], [60, "60 días"]].map(o => `<option value="${o[0]}" ${o[0] === d ? "selected" : ""}>${o[1]}</option>`).join("")}</select></div>
+          <div class="pr-bt"><button type="button" data-ct="venc" ${d ? "" : "disabled"}>Borrar vencidos ahora</button><button type="button" data-ct="todos" style="color:#e5392e">Borrar todos</button></div></div>
+        <p class="ad-note">Al vencer el plazo la foto se borra sola (se revisa una vez al día). La venta y las horas se conservan.</p>`;
+    };
+    body.addEventListener("change", e => { if (e.target.id === "ctDias") { cfgSet({ tkDias: +e.target.value }); pinta(); } });
+    body.addEventListener("click", e => { const b = e.target.closest("[data-ct]"); if (!b) return; if (b.dataset.ct === "todos") { if (confirm("¿Borrar TODAS las fotos de tickets?")) alert(tkPurgar(0) + " tickets borrados."); } else alert(tkPurgar(+cfg().tkDias || 0) + " tickets borrados."); pinta(); });
+    pinta();
+  }
+
+  /* --- Accesorios → Limpieza: avisos activos (revisar, marcar o quitar) --- */
+  async function abrirActivos() {
+    const { body } = capa("Avisos activos");
+    body.innerHTML = `<p class="av-empty">Revisando…</p>`;
+    if (typeof window.ishopLimGet !== "function") { body.innerHTML = `<p class="av-empty">Todavía no hay conexión con Firebase.</p>`; return; }
+    const gente = []; visibles(await usuariosRaw()).forEach(u => { if (!gente.some(z => z.k === u.k)) gente.push(u); });
+    const res = (await Promise.all(gente.map(async u => { try { const d = await window.ishopLimGet(docId(u.k)); return pendiente(d) ? { u, d } : null; } catch (_) { return null; } }))).filter(Boolean);
+    const pinta = () => {
+      body.innerHTML = res.length ? res.map((x, i) => `<div class="pr-c"><div class="pr-h"><div class="t"><b>${esc(x.u.n)}</b><small>${esc(fDia(x.d.ts))}${(+x.d.visto || 0) >= x.d.ts ? " · Enterado ✓" : " · Aún sin ver"}</small></div></div>
+        <div style="margin-top:8px;font-size:15px;white-space:pre-wrap">${esc(x.d.txt || "(solo fotos)")}</div>
+        <div class="pr-bt"><button type="button" data-a="1" data-i="${i}">✓ Limpió</button><button type="button" data-a="0" data-i="${i}">✗ No limpió</button><button type="button" data-a="q" data-i="${i}" style="color:#e5392e">Quitar</button></div></div>`).join("") : `<p class="av-empty">No hay avisos activos en ningún teléfono.</p>`;
+    };
+    body.addEventListener("click", async e => {
+      const b = e.target.closest("[data-a]"); if (!b) return;
+      const x = res[+b.dataset.i], k = x.u.k, a = b.dataset.a;
+      if (a === "q" && !confirm("¿Quitar este aviso? Desaparece del teléfono de " + x.u.n + " y del registro.")) return;
+      b.disabled = true;
+      try {
+        let h = await histLeer(k);
+        if (a === "q") h = h.filter(z => z.ts !== x.d.ts);
+        else { const z = h.find(w => w.ts === x.d.ts); if (z) { z.ok = +a; z.tok = Date.now(); } }
+        histSubir(k, h);
+        if (a !== "0") await conTiempo(window.ishopLimSet(docId(k), { txt: "", fotos: [], ts: 0, visto: 0, res: a === "q" ? "x" : "ok" }), 9000);
+        if (a !== "0") res.splice(+b.dataset.i, 1);
+      } catch (_) { alert("No se pudo guardar. Revisa tu conexión."); }
+      pinta();
+    });
+    pinta();
+  }
+
+  /* --- Accesorios: tarjetas (primera: Limpieza) --- */
+  const buildAvisosLista = window.buildAvisos;
+  window.buildAvisos = function () {
+    const host = document.createElement("div"); host.className = "ad-page";
+    const hub = () => {
+      host.innerHTML = `<div class="ad-hero"><h2>Accesorios</h2><p>Elige un apartado.</p></div>`;
+      host.appendChild(dsRow({ icon: IC.aviso, jw: "rose", label: "Limpieza", sub: "Avisos y registro por persona", onClick: lista }));
+    };
+    const lista = () => {
+      host.innerHTML = ""; const w = buildAvisosLista();
+      const back = document.createElement("button"); back.type = "button"; back.className = "rq-back"; back.textContent = "‹ Accesorios";
+      back.style.cssText = "border:0;background:none;color:var(--accent);font:inherit;font-size:15px;font-weight:650;padding:0 0 8px"; back.addEventListener("click", hub);
+      const act = document.createElement("div"); act.className = "av-bar"; act.innerHTML = `<button type="button">Avisos activos</button>`; act.firstChild.addEventListener("click", abrirActivos);
+      const bar = w.querySelector(".av-bar"); if (bar) bar.appendChild(act.firstChild);
+      host.append(back, w);
+    };
+    hub(); return host;
+  };
+
   /* ------------------------------ Promociones de horas (Gerencia) ------------------------------
      Se guarda DENTRO del documento de configuración que ya escucha cada teléfono (limpieza/config):
      no agrega oyentes ni lecturas nuevas; solo se escribe cuando gerencia o un asesor cambia algo.
@@ -512,11 +697,11 @@
   .pr-ban:active{ transform:scale(.985); } .pr-ban .ic{ flex:none; width:38px; height:38px; border-radius:50%; background:#fff; color:#e0561b; display:grid; place-items:center; font-size:21px; }
   .pr-ban .tx{ flex:1; min-width:0; } .pr-ban b{ display:block; font-size:17px; font-weight:800; } .pr-ban em{ display:block; font-style:normal; font-size:12.5px; opacity:.93; margin-top:1px; }
   .pr-ban i{ width:9px; height:9px; border-right:2px solid #fff; border-bottom:2px solid #fff; transform:rotate(-45deg); opacity:.8; flex:none; }
-  #prOv,#prOv2{ position:fixed; inset:0; z-index:100001; display:flex; flex-direction:column; background:var(--bg,#f2f2f7); color:var(--text,#111); }
-  #prOv2{ z-index:100005; }
-  #prOv .top,#prOv2 .top{ display:flex; align-items:center; justify-content:space-between; padding:calc(env(safe-area-inset-top,0px) + 10px) 14px 10px; border-bottom:1px solid var(--border,#e5e5ea); } #prOv .top b,#prOv2 .top b{ font-size:17px; }
-  #prOv .top button,#prOv2 .top button{ border:0; background:none; color:var(--accent); font:inherit; font-size:16px; font-weight:600; padding:8px 4px; }
-  #prOv .body,#prOv2 .body{ flex:1; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:14px 14px calc(env(safe-area-inset-bottom,0px) + 30px); }
+  #prOv,#prOv2,.pr-ov{ position:fixed; inset:0; z-index:100001; display:flex; flex-direction:column; background:var(--bg,#f2f2f7); color:var(--text,#111); }
+  #prOv2{ z-index:100005; } .pr-ov{ z-index:100003; }
+  #prOv .top,#prOv2 .top,.pr-ov .top{ display:flex; align-items:center; justify-content:space-between; padding:calc(env(safe-area-inset-top,0px) + 10px) 14px 10px; border-bottom:1px solid var(--border,#e5e5ea); } #prOv .top b,#prOv2 .top b,.pr-ov .top b{ font-size:17px; }
+  #prOv .top button,#prOv2 .top button,.pr-ov .top button{ border:0; background:none; color:var(--accent); font:inherit; font-size:16px; font-weight:600; padding:8px 4px; }
+  #prOv .body,#prOv2 .body,.pr-ov .body{ flex:1; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:14px 14px calc(env(safe-area-inset-bottom,0px) + 30px); }
   .pr-c{ margin-bottom:12px; padding:14px; border-radius:18px; background:var(--surface,#fff); border:1px solid var(--border,#e5e5ea); }
   .pr-c.off{ opacity:.55; } .pr-c.ago{ opacity:.6; }
   .pr-h{ display:flex; align-items:flex-start; gap:10px; } .pr-h .t{ flex:1; min-width:0; } .pr-h b{ display:block; font-size:18px; font-weight:750; } .pr-h small{ display:block; margin-top:2px; font-size:13px; color:var(--text-secondary); }
@@ -535,7 +720,12 @@
   .pr-2{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
   .pr-as{ display:flex; flex-wrap:wrap; gap:8px; } .pr-as button{ padding:10px 14px; border:1px solid var(--border,#d1d1d6); border-radius:14px; background:var(--surface,#fff); color:var(--text); font:inherit; font-size:15.5px; font-weight:600; } .pr-as button.on{ background:var(--accent,#0071e3); border-color:var(--accent,#0071e3); color:#fff; }
   .pr-ck{ display:flex; align-items:center; gap:10px; margin-top:14px; padding:12px 14px; border-radius:14px; background:var(--surface,#fff); border:1px solid var(--border,#e5e5ea); font-size:16px; font-weight:600; } .pr-ck input{ width:22px; height:22px; accent-color:#34c759; }
-  .pr-pk{ padding:10px; border-radius:14px; background:var(--surface,#fff); border:1px solid var(--border,#e5e5ea); } .pr-pl{ display:flex; flex-direction:column; gap:6px; margin-top:10px; } .pr-pl button{ display:flex; justify-content:space-between; align-items:center; gap:8px; text-align:left; padding:11px 12px; border:1px solid var(--border,#d1d1d6); border-radius:12px; background:transparent; color:var(--text); font:inherit; font-size:15px; font-weight:600; } .pr-pl button.on{ border-color:var(--accent,#0071e3); color:var(--accent,#0071e3); } .pr-pl small{ color:var(--text-secondary); font-weight:500; flex:none; }
+  .pr-pk{ padding:10px; border-radius:14px; background:var(--surface,#fff); border:1px solid var(--border,#e5e5ea); } .pr-pl{ display:flex; flex-direction:column; gap:6px; margin-top:10px; } .pr-pl button{ display:flex; justify-content:space-between; align-items:center; gap:8px; text-align:left; padding:11px 12px; border:1px solid var(--border,#d1d1d6); border-radius:12px; background:transparent; color:var(--text); font:inherit; font-size:15px; font-weight:600; } .pr-pl button.on{ border-color:var(--accent,#0071e3); color:var(--accent,#0071e3); } .pr-pl .pr-var{ margin-left:14px; background:color-mix(in srgb,var(--c,#7d8596) 14%,transparent); border-color:color-mix(in srgb,var(--c,#7d8596) 45%,transparent); font-weight:600; } .pr-pl small{ color:var(--text-secondary); font-weight:500; flex:none; }
+  .pr-u{ margin-bottom:10px; padding:12px 14px; border-radius:16px; background:var(--surface,#fff); border:1px solid var(--border,#e5e5ea); } .pr-uh{ display:flex; align-items:center; gap:10px; } .pr-uh .t{ flex:1; min-width:0; } .pr-uh b{ display:block; font-size:17px; } .pr-uh small{ display:block; margin-top:1px; font-size:12.5px; color:var(--text-secondary); }
+  .pr-x{ width:32px; height:32px; border:0; border-radius:50%; background:rgba(255,69,58,.14); color:#e5392e; font-size:15px; flex:none; }
+  .pr-rl{ display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; } .pr-rl button{ padding:7px 12px; border:1px solid var(--border,#d1d1d6); border-radius:12px; background:transparent; color:var(--text-secondary); font:inherit; font-size:13.5px; font-weight:650; } .pr-rl button.on{ background:var(--accent,#0071e3); border-color:var(--accent,#0071e3); color:#fff; }
+  .pr-sel{ font:inherit; font-size:15px; padding:8px 10px; border-radius:12px; border:1px solid var(--border,#c7c7cc); background:var(--surface,#fff); color:var(--text); }
+  .pr-tk{ margin-top:12px; } .pr-tk img{ display:block; width:100%; max-height:300px; object-fit:contain; margin-top:8px; border-radius:12px; background:#000; }
   .pr-add{ width:100%; padding:14px; margin-bottom:12px; border:1px dashed var(--border,#c7c7cc); border-radius:16px; background:transparent; color:var(--accent); font:inherit; font-size:16px; font-weight:700; }
   `;
   const stP = document.createElement("style"); stP.textContent = cssP; document.head.appendChild(stP);
@@ -547,7 +737,7 @@
     return (c && c.l) || [];
   }
   function asesoresSel() { let k = null; try { const a = JSON.parse(cfg().promoAses); if (Array.isArray(a)) k = a; } catch (_) {} return k; }   // null = aún no se configuró
-  const filtraAses = l => { const k = asesoresSel(); return k ? l.filter(p => k.includes(p.k)) : l.filter(p => !EXCLUIDOS.includes(p.k)); };
+  const filtraAses = l => { const k = asesoresSel(); return k ? l.filter(p => k.includes(p.k)) : (() => { const v = rolesLeer().vendedores; return v && v.length ? l.filter(p => v.includes(p.k)) : l.filter(p => !EXCLUIDOS.includes(p.k)); })(); };
   const asesoresLista = async () => filtraAses(await asesoresTodos());
 
   function hoja(titulo, cuerpo) {   // segunda capa (formularios)
@@ -564,6 +754,7 @@
     b.innerHTML = `<div class="pr-c"><div class="pr-h"><div class="t"><b></b><small></small></div></div></div>
       <label class="pr-f">¿Quién lo vendió?</label><div class="pr-as"></div>
       <label class="pr-ck"><input type="checkbox" id="prAc"><span>Se vendió con AppleCare+ <small style="font-weight:500;color:var(--text-secondary)">(2 horas en vez de 1)</small></span></label>
+      <div class="pr-tk" id="prTk" hidden><label class="pr-f" style="margin-top:0">Evidencia del ticket</label><button type="button" class="pr-add" id="prTkB" style="margin:0">📷 Subir foto del ticket</button><input type="file" accept="image/*" hidden id="prTkF"><img id="prTkI" alt="" hidden></div>
       <div class="pr-bt"><button type="button" class="go" disabled>Guardar venta</button></div>`;
     b.querySelector(".pr-h b").textContent = nomPromo(p); b.querySelector(".pr-h small").textContent = dinero(p.pp);
     let sel = null; const ases = b.querySelector(".pr-as"), go = b.querySelector(".go"), yo = claveDe(nombreApp());
@@ -574,12 +765,22 @@
     };
     pinta(filtraAses((jget("ishop_pr_ases2", { l: [] }).l) || []));
     asesoresLista().then(l => { if (b.isConnected) pinta(l); });
-    b.addEventListener("input", e => { if (e.target.id === "prNom") { sel = e.target.value.trim(); go.disabled = !sel; } });
+    let tk = null; const ac = b.querySelector("#prAc"), ver = () => { go.disabled = !sel || (ac.checked && !tk); };
+    b.addEventListener("input", e => { if (e.target.id === "prNom") { sel = e.target.value.trim(); ver(); } });
+    ac.addEventListener("change", () => { b.querySelector("#prTk").hidden = !ac.checked; ver(); });
+    b.querySelector("#prTkB").addEventListener("click", () => b.querySelector("#prTkF").click());
+    b.querySelector("#prTkF").addEventListener("change", async e => { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return; const u = await comprimir(f, 800, 0.45); if (u) { tk = u; const im = b.querySelector("#prTkI"); im.src = u; im.hidden = false; b.querySelector("#prTkB").textContent = "📷 Cambiar foto"; ver(); } });
     const o = hoja("Marcar venta", b);
-    go.addEventListener("click", () => {
-      if (!sel) return;
+    go.addEventListener("click", async () => {
+      if (!sel || (ac.checked && !tk)) return;
       if (dispon(p, ventasLeer()) <= 0 && !confirm("Ya no quedan piezas disponibles de este equipo. ¿Marcar la venta de todos modos?")) return;
-      ventaSet("v" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), { m: p.id, a: sel, ac: b.querySelector("#prAc").checked ? 1 : 0, ts: Date.now() });
+      const id = "v" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), v = { m: p.id, a: sel, ac: ac.checked ? 1 : 0, ts: Date.now() };
+      go.disabled = true;
+      if (ac.checked) {   // ticket en baja calidad (un documento aparte; solo se lee cuando alguien lo abre)
+        try { if (typeof window.ishopLimSet !== "function") throw 0; await conTiempo(window.ishopLimSet("tk_" + id, { img: tk, ts: v.ts }), 12000); v.tk = 1; }
+        catch (_) { alert("No se pudo subir el ticket. Revisa tu conexión e intenta de nuevo."); ver(); return; }
+      }
+      ventaSet(id, v);
       o.remove(); pintarPromoOv();
     });
   }
@@ -607,10 +808,9 @@
       if (!abierto) { host.innerHTML = `<button type="button" class="pr-add" style="margin:0" data-o="1">Elegir de existencias ▾</button>`; return; }
       const it = itemsExistencia(todo), cats = ["iPhone", "iPad", "Mac", "Watch", "AirPods", "Otros"].filter(c => it.some(x => x.cat === c));
       const mods = cat ? [...new Set(it.filter(x => x.cat === cat).map(x => x.modelo))] : [];
-      const vars = mod ? it.filter(x => x.cat === cat && x.modelo === mod) : [];
-      host.innerHTML = `<div class="pr-pk"><div class="pr-as">${cats.map(c => `<button type="button" class="${c === cat ? "on" : ""}" data-c="${esc(c)}">${esc(c)}</button>`).join("") || "<span class='ad-note'>No hay equipos en existencia.</span>"}</div>
-        ${cat ? `<div class="pr-pl">${mods.map(m => `<button type="button" class="${m === mod ? "on" : ""}" data-m="${esc(m)}">${esc(m)}</button>`).join("")}</div>` : ""}
-        ${mod ? `<div class="pr-pl">${vars.map(x => `<button type="button" data-v="${esc(x.cod)}">${esc([x.color, x.alm].filter(Boolean).join(" · ") || x.cod)}<small>${x.stock ? "hay " + x.stock : "sin existencia"}</small></button>`).join("")}</div>` : ""}
+      const col = c => ({ iPhone: "#4f7cff", iPad: "#f08a3c", Mac: "#8b6cf0", Watch: "#2fb36f", AirPods: "#d94f8a", Otros: "#7d8596" }[c] || "#7d8596");
+      host.innerHTML = `<div class="pr-pk" style="--c:${col(cat)}"><div class="pr-as">${cats.map(c => `<button type="button" style="${c === cat ? "background:" + col(c) + ";border-color:" + col(c) + ";color:#fff" : "border-left:4px solid " + col(c)}" data-c="${esc(c)}">${esc(c)}</button>`).join("") || "<span class='ad-note'>No hay equipos en existencia.</span>"}</div>
+        ${cat ? `<div class="pr-pl">${mods.map(m => `<button type="button" class="${m === mod ? "on" : ""}" data-m="${esc(m)}" style="border-left:4px solid ${col(cat)}">${esc(m)}<small>${m === mod ? "▴" : "▾"}</small></button>${m === mod ? it.filter(x => x.cat === cat && x.modelo === m).map(x => `<button type="button" class="pr-var" data-v="${esc(x.cod)}">${esc([x.color, x.alm].filter(Boolean).join(" · ") || x.cod)}<small>${x.stock ? "hay " + x.stock : "sin existencia"}</small></button>`).join("") : ""}`).join("")}</div>` : ""}
         <button type="button" class="rg-ph" data-t="1">${todo ? "Ver solo lo que hay en existencia" : "Mostrar todo el catálogo"}</button> · <button type="button" class="rg-ph" data-x="1">Cerrar</button></div>`;
     };
     host.addEventListener("click", e => {
@@ -696,7 +896,7 @@
       <div class="pr-sec">Horas ganadas este mes</div>
       ${Object.keys(tally).length ? Object.entries(tally).sort((a, b) => b[1] - a[1]).map(([a, h]) => `<div class="pr-hr"><span>${esc(a)}</span><b>${h} h</b></div>`).join("") : `<div class="av-empty" style="padding:8px">Aún no hay ventas marcadas.</div>`}
       <div class="pr-sec">Ventas marcadas</div>
-      ${vs.length ? vs.slice(0, 40).map(([id, x]) => `<div class="pr-v"><div class="t"><b>${esc(x.a)}</b> · ${horasDe(x)} h${x.ac ? " (con AppleCare+)" : ""}<small>${esc(nombre(x.m))} · ${esc(fmtFecha(x.ts))}</small></div><button type="button" data-undo="${esc(id)}" aria-label="Cancelar venta">✕</button></div>`).join("") : `<div class="av-empty" style="padding:8px">Sin ventas este mes.</div>`}`;
+      ${vs.length ? vs.slice(0, 40).map(([id, x]) => `<div class="pr-v"><div class="t"><b>${esc(x.a)}</b> · ${horasDe(x)} h${x.ac ? " (con AppleCare+)" : ""}<small>${esc(nombre(x.m))} · ${esc(fmtFecha(x.ts))}</small></div>${x.tk && !x.tkx ? `<button type="button" data-tk="${esc(id)}" aria-label="Ver ticket" style="background:rgba(0,113,227,.14);color:var(--accent)">🧾</button>` : ""}<button type="button" data-undo="${esc(id)}" aria-label="Cancelar venta">✕</button></div>`).join("") : `<div class="av-empty" style="padding:8px">Sin ventas este mes.</div>`}`;
     body.scrollTop = y;
   }
   function abrirPromos(modo) {
@@ -710,6 +910,7 @@
       if (t.closest("[data-add]")) abrirForm(null);
       else if ((b = t.closest("[data-vend]"))) { const p = promosLeer().find(x => x.id === b.dataset.vend); if (p) abrirVenta(p); }
       else if ((b = t.closest("[data-edit]"))) { const p = promosLeer().find(x => x.id === b.dataset.edit); if (p) abrirForm(p); }
+      else if ((b = t.closest("[data-tk]"))) { const id = b.dataset.tk; (async () => { try { const d = await window.ishopLimGet("tk_" + id); if (d && d.img) verGrande(d.img); else alert("Este ticket ya no está disponible."); } catch (_) { alert("No se pudo abrir el ticket."); } })(); }
       else if ((b = t.closest("[data-undo]"))) { const x = ventasLeer()[b.dataset.undo]; if (x && confirm("¿Cancelar la venta de " + x.a + "?")) { ventaSet(b.dataset.undo, Object.assign({}, x, { x: 1 })); pintarPromoOv(); } }
     });
     ov.addEventListener("change", e => { if (e.target.closest("[data-ban]")) { cfgSet({ promoBan: e.target.checked }); pintarPromoBanner(); return; } const c = e.target.closest("[data-on]"); if (!c) return; promosGuardar(promosLeer().map(p => p.id === c.dataset.on ? Object.assign({}, p, { on: c.checked }) : p)); pintarPromoOv(); });

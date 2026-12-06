@@ -24,10 +24,17 @@
   `;
   const st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
 
+  const esIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent || "") || (/Macintosh/i.test(navigator.userAgent || "") && navigator.maxTouchPoints > 1);
   function abrir(href, externo) {
     if (!externo) { window.location.href = href; return; }
+    // Formulario: se abre en Safari/navegador (fuera de la app). En iPhone se usa x-safari-; si no funciona, abre normal.
+    if (esIOS && /^https:\/\//i.test(href)) {
+      window.location.href = "x-safari-" + href;
+      setTimeout(() => { if (document.visibilityState === "visible") { let w = null; try { w = window.open(href, "_blank", "noopener"); } catch (_) {} if (!w) window.location.href = href; } }, 900);
+      return;
+    }
     let w = null; try { w = window.open(href, "_blank", "noopener"); } catch (_) {}
-    if (!w) window.location.href = href;   // si el equipo bloquea la ventana nueva, abre en la misma
+    if (!w) window.location.href = href;
   }
   function fila(icon, jw, label, sub, href, externo) {
     const a = document.createElement("button");
@@ -41,12 +48,12 @@
   window.buildBuyBackRemoto = function () {
     const wrap = document.createElement("div"); wrap.className = "bb-page ad-page";
     wrap.innerHTML = `<div class="ad-hero"><h2>Buy Back Remoto</h2><p>Contacto y orden de servicio.</p></div>
-      <div class="bb-card"><h3>WhatsApp</h3><img class="bb-qr" src="imágenes/buybackremoto/whatsapp.png" alt="Solo WhatsApp ${WA_TXT}"></div>
+      <div class="bb-card"><h3>WhatsApp</h3></div>
       <div class="bb-card"><h3>Formulario</h3></div>
       <div class="bb-card"><h3>Orden de servicio</h3><div class="bb-info">Para contactarnos y pedir una orden de servicio, marca al conmutador:<b>${TEL_TXT}</b>Opción 9</div></div>`;
     const c = wrap.querySelectorAll(".bb-card");
     c[0].appendChild(fila(IC.wa, "green", "Abrir WhatsApp", WA_TXT + " · solo WhatsApp", "https://wa.me/" + WA_NUM, true));
-    c[1].appendChild(fila(IC.form, "blue", "Abrir formulario", "Se abre el formulario de Google", FORM, true));
+    c[1].appendChild(fila(IC.form, "blue", "Abrir formulario", "Se abre en el navegador (Safari)", FORM, true));
     c[2].appendChild(fila(IC.tel, "amber", "Llamar al conmutador", TEL_TXT + " · opción 9", "tel:" + TEL, false));
     return wrap;
   };

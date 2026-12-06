@@ -6,9 +6,9 @@
    - Firmas: limpieza/firmas_AAAA-MM en Firebase (todos las ven) + una marca en este teléfono.
    - Cuando todos firmaron se puede generar el PDF para imprimir.
    ===================================================================== */
-const LIM_COL = { "1": "#f07800", "2": "#ffaa00", "3y4": "#0a7ac8", "5y6": "#8b1a5a", "7y8": "#e8260f", "9": "#000000", "10": "#8c8c8c", "11": "#ff9a8d", "12": "#00a98a", "13y14": "#0b4f7f", "15y16": "#ff3fa0" };
-const LIM_NOM = { "1": "1", "2": "2", "3y4": "3 y 4", "5y6": "5 y 6", "7y8": "7 y 8", "9": "9", "10": "10", "11": "11", "12": "12", "13y14": "13 y 14", "15y16": "15 y 16" };
-const LIM_ORDEN = ["1", "2", "3y4", "5y6", "7y8", "9", "10", "11", "12", "13y14", "15y16"];
+const LIM_COL = { "1": "#f07800", "2": "#ffaa00", "3y4": "#0a7ac8", "5y6": "#8b1a5a", "7y8": "#e8260f", "9": "#000000", "10": "#8c8c8c", "11": "#ff9a8d", "12": "#00a98a", "13y14": "#0b4f7f", "13": "#0b4f7f", "14": "#2b86c9", "15y16": "#ff3fa0" };
+const LIM_NOM = { "1": "1", "2": "2", "3y4": "3 y 4", "5y6": "5 y 6", "7y8": "7 y 8", "9": "9", "10": "10", "11": "11", "12": "12", "13y14": "13 y 14", "13": "13", "14": "14", "15y16": "15 y 16" };
+const LIM_ORDEN = ["1", "2", "3y4", "5y6", "7y8", "9", "10", "11", "12", "13y14", "13", "14", "15y16"];
 const LIM_FIJA = "15y16";
 const LIM_CC_MES = "2026-11";   // arreglo de UNA sola vez: Carlos C firma como Kolaz (solo este mes; el 1 del mes siguiente ya no aplica)
 const limEsCC = () => { const t = limNorm((typeof ishopAjustes === "function" ? ishopAjustes().nombre : "") || "").split(" "); return t[0] === "carlos" && !!t[1] && t[1][0] === "c"; };
@@ -25,10 +25,14 @@ const limEsc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({ "&": "
 /* Rol base incluido en el código (no depende de ningún otro archivo) */
 const LIM_BASE = {"meses": {"2026-11": {"titulo": "Noviembre 2026", "mesas": [{"mesa": "1", "asesores": ["Montserrat"]}, {"mesa": "2", "asesores": ["Carlos"]}, {"mesa": "3y4", "asesores": ["Raul"]}, {"mesa": "5y6", "asesores": ["Dani"]}, {"mesa": "7y8", "asesores": ["Ceci"]}, {"mesa": "9", "asesores": ["Lalo"]}, {"mesa": "10", "asesores": ["Jesus"]}, {"mesa": "11", "asesores": ["Jorge"]}, {"mesa": "12", "asesores": ["Mari"]}, {"mesa": "13y14", "asesores": ["Kolaz"]}, {"mesa": "15y16", "asesores": ["Pau", "R. Pau", "Dimas"]}]}}, "historial": {"2026-03": [{"mesa": "1", "asesores": ["Omar"]}, {"mesa": "2", "asesores": ["Kolaz"]}, {"mesa": "3y4", "asesores": ["Ceci"]}, {"mesa": "5y6", "asesores": ["Dani"]}, {"mesa": "7y8", "asesores": ["Jorge"]}, {"mesa": "9", "asesores": ["Montserrat"]}, {"mesa": "10", "asesores": ["Raul"]}, {"mesa": "11", "asesores": ["Lalo"]}, {"mesa": "12", "asesores": ["Perez"]}, {"mesa": "13y14", "asesores": ["Abraham"]}, {"mesa": "15y16", "asesores": ["Jesus"]}], "2026-07": [{"mesa": "1", "asesores": ["Ceci"]}, {"mesa": "2", "asesores": ["Dani"]}, {"mesa": "3y4", "asesores": ["Jorge"]}, {"mesa": "5y6", "asesores": ["Perez"]}, {"mesa": "7y8", "asesores": ["Lalo"]}, {"mesa": "9", "asesores": ["Fernando"]}, {"mesa": "10", "asesores": ["Jesus"]}, {"mesa": "11", "asesores": ["Montserrat"]}, {"mesa": "12", "asesores": ["Kolaz"]}, {"mesa": "13y14", "asesores": ["Raul"]}, {"mesa": "15y16", "asesores": ["Cajas"]}], "2026-09": [{"mesa": "1", "asesores": ["Dani"]}, {"mesa": "2", "asesores": ["Jorge"]}, {"mesa": "3y4", "asesores": ["Montserrat"]}, {"mesa": "5y6", "asesores": ["Fernando"]}, {"mesa": "7y8", "asesores": ["Carlos"]}, {"mesa": "9", "asesores": ["Raul"]}, {"mesa": "10", "asesores": ["Lalo"]}, {"mesa": "11", "asesores": ["Mari"]}, {"mesa": "12", "asesores": ["Chucho"]}, {"mesa": "13y14", "asesores": ["Kolaz", "Ceci"]}, {"mesa": "15y16", "asesores": ["Pau", "R. Pau", "Dimas"]}]}, "alias": {"cecilia": "Ceci", "daniel": "Dani", "montse": "Montserrat", "eduardo": "Lalo"}};
 let limDatos = LIM_BASE;
+/* Administración → Bloqueo limpieza: m = {persona: "f" firma | "n" solo nombre | "l" libre}, rs = {persona: ts} pedir firma de nuevo, rolv = cambio de rol publicado */
+function limBloq() { try { const c = JSON.parse(localStorage.getItem("ishop_cfg") || "{}"); return JSON.parse(c.limBloq || "{}") || {}; } catch (_) { return {}; } }
+const limMiClave = () => { try { return typeof window.ishopClaveDe === "function" ? window.ishopClaveDe((typeof ishopAjustes === "function" ? ishopAjustes().nombre : "") || "") : ""; } catch (_) { return ""; } };
 async function limCargarJson() { return limDatos; }
 /* Rol del mes: publicado en Firebase > archivo/base > guardado en el teléfono. */
 async function limBuscar(mes) {
   const k = "ishop_lim_rol_" + mes, kh = "ishop_lim_rolchk_" + mes, hoy = new Date().toDateString();
+  try { const rv = (limBloq().rolv || 0), vk = "ishop_lim_rolv_" + mes; if (rv && rv > (+localStorage.getItem(vk) || 0)) { localStorage.removeItem(kh); localStorage.setItem(vk, String(rv)); } } catch (_) {}   // cambio de rol publicado: releer hoy mismo
   try { const c = JSON.parse(localStorage.getItem(k)); if (c && c.mesas && localStorage.getItem(kh) === hoy) return c; } catch (_) {}   // el rol se consulta en Firebase máximo una vez al día
   try {
     if (typeof window.ishopLimGet === "function") {
@@ -87,6 +91,22 @@ let limGateAbierto = false;
 async function limGate() {
   if (limGateAbierto) return;
   const mes = limMesActual(), esCCmes = limEsCC();
+  const bq = limBloq(), kme = limMiClave(), modo = kme && bq.m ? bq.m[kme] : "";
+  try {   // "Pedir firma de nuevo" desde Administración: borra solo la marca de este mes en este teléfono (no toca firmas ni registros)
+    const rs = kme && bq.rs ? +bq.rs[kme] || 0 : 0, sk = "ishop_lim_rs_" + kme;
+    if (rs && rs > (+localStorage.getItem(sk) || 0)) { ["ishop_lim_ok_", "ishop_lim_ccok_", "ishop_lim_f2_", "ishop_lim_chk_"].forEach(x => localStorage.removeItem(x + mes)); localStorage.setItem(sk, String(rs)); }
+  } catch (_) {}
+  if (modo === "l") return;                      // libre: entra directo, sin pantalla de bloqueo
+  if (modo === "n") {                            // solo escribe su nombre (una vez al mes)
+    try { if (localStorage.getItem("ishop_lim_ok_" + mes) === "1") return; } catch (_) {}
+    if (limGateAbierto) return; limGateAbierto = true; limCss();
+    const ovn = document.createElement("div"); ovn.className = "lim-ov";
+    ovn.innerHTML = `<div class="lim-card"><h2>Bienvenido</h2><p class="lim-sub">Escribe tu nombre para continuar.</p><input type="text" class="lim-in" placeholder="Tu nombre" autocomplete="off" autocapitalize="words" style="margin-bottom:12px"><button type="button" class="lim-go">Entrar</button></div>`;
+    document.body.appendChild(ovn);
+    const inn = ovn.querySelector(".lim-in"), btn = ovn.querySelector(".lim-go"), ent = () => { if (!inn.value.trim()) return; try { localStorage.setItem("ishop_lim_ok_" + mes, "1"); localStorage.setItem(limYoKey(mes), inn.value.trim()); } catch (_) {} ovn.remove(); limGateAbierto = false; };
+    btn.addEventListener("click", ent); inn.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); ent(); } });
+    return;
+  }
   try { if (localStorage.getItem(esCCmes ? "ishop_lim_ccok_" + mes : "ishop_lim_ok_" + mes) === "1") return; } catch (_) {}   // ya verificado este mes: cero lecturas a Firebase hasta el día 1
   const rol = await limRol(mes);
   if (!rol) return;
@@ -197,7 +217,7 @@ async function limPreview(rol, firmas, ancho, calidad) {
       const m = lista[r], y = 82 + r * RH;
       x.fillStyle = r % 2 ? "#f5f5f5" : "#fff"; x.fillRect(x0, y, w[0] + w[1] + w[2], RH); x.strokeStyle = "#ccc"; x.lineWidth = .5; x.strokeRect(x0, y, w[0] + w[1] + w[2], RH);
       x.fillStyle = LIM_COL[m.mesa]; x.fillRect(x0, y, w[0], RH);
-      x.font = "bold 9px Helvetica, Arial, sans-serif"; x.fillStyle = ["9", "5y6", "13y14", "7y8", "10"].includes(m.mesa) ? "#fff" : "#000"; const t = LIM_NOM[m.mesa]; x.fillText(t, x0 + w[0] / 2 - x.measureText(t).width / 2, y + RH / 2 + 3);
+      x.font = "bold 9px Helvetica, Arial, sans-serif"; x.fillStyle = ["9", "5y6", "13y14", "13", "7y8", "10"].includes(m.mesa) ? "#fff" : "#000"; const t = LIM_NOM[m.mesa]; x.fillText(t, x0 + w[0] / 2 - x.measureText(t).width / 2, y + RH / 2 + 3);
       x.fillStyle = "#000"; const nom = m.asesores.join(", "); x.font = (nom.length > 22 ? 8 : 10) + "px Helvetica, Arial, sans-serif"; x.fillText(nom, x0 + w[0] + w[1] / 2 - x.measureText(nom).width / 2, y + RH / 2 + 3);
       if (m.mesa !== LIM_FIJA) {
         const cw = w[2] / Math.max(1, m.asesores.length);
@@ -336,12 +356,12 @@ async function limProponer(rolActual, mesSig) {
   Object.keys(hist).filter(k => k.startsWith(anio)).forEach(k => (hist[k].mesas || hist[k]).forEach(m => m.asesores.forEach(a => suma(a, m.mesa))));
   const gente = [...new Set(rolActual.mesas.filter(m => m.mesa !== LIM_FIJA).flatMap(m => m.asesores).map(canon))];
   const fija = rolActual.mesas.find(m => m.mesa === LIM_FIJA);
-  const mesas = LIM_ORDEN.filter(m => m !== LIM_FIJA);
+  const mesas = LIM_ORDEN.filter(m => m !== LIM_FIJA && m !== "13y14");
   const rnd = limRng("rol-" + mesSig); let mejor = null, mejorC = 1e9;
   for (let i = 0; i < 400; i++) {                       // varios barajados al azar, se queda el de menos repeticiones
     const bar = gente.slice(), asg = {}; for (let q = bar.length - 1; q > 0; q--) { const r = Math.floor(rnd() * (q + 1)); [bar[q], bar[r]] = [bar[r], bar[q]]; }
     mesas.forEach((m, k) => { if (bar[k]) asg[m] = [bar[k]]; });
-    bar.slice(mesas.length).forEach(a => { asg["13y14"] = (asg["13y14"] || []).concat(a); });
+    bar.slice(mesas.length).forEach(a => { asg["14"] = (asg["14"] || []).concat(a); });
     let c = 0; Object.entries(asg).forEach(([m, l]) => l.forEach(a => { const v = (veces[a] || {})[m] || 0; c += v * v * 10; if (rolActual.mesas.find(x => x.mesa === m && x.asesores.map(canon).includes(a))) c += 50; }));
     if (c < mejorC) { mejorC = c; mejor = asg; if (c === 0) break; }
   }
@@ -379,7 +399,7 @@ async function limPdf(rol, mes, firmasReales) {
       const m = lista[r], y = top - 16 - (r + 1) * RH;
       pg.drawRectangle({ x: x0, y, width: w[0] + w[1] + w[2], height: RH, borderColor: PL.rgb(.8, .8, .8), borderWidth: .5, color: r % 2 ? PL.rgb(.96, .96, .96) : PL.rgb(1, 1, 1) });
       pg.drawRectangle({ x: x0, y, width: w[0], height: RH, color: hex(LIM_COL[m.mesa]) });
-      const t = LIM_NOM[m.mesa], tc = ["9", "5y6", "13y14", "7y8", "10"].includes(m.mesa) ? PL.rgb(1, 1, 1) : PL.rgb(0, 0, 0);
+      const t = LIM_NOM[m.mesa], tc = ["9", "5y6", "13y14", "13", "7y8", "10"].includes(m.mesa) ? PL.rgb(1, 1, 1) : PL.rgb(0, 0, 0);
       pg.drawText(t, { x: x0 + w[0] / 2 - fb.widthOfTextAtSize(t, 9) / 2, y: y + RH / 2 - 3, size: 9, font: fb, color: tc });
       const nom = m.asesores.join(", "), sz = fr.widthOfTextAtSize(nom, 10) > w[1] - 6 ? 8 : 10;
       pg.drawText(nom, { x: x0 + w[0] + w[1] / 2 - fr.widthOfTextAtSize(nom, sz) / 2, y: y + RH / 2 - 3, size: sz, font: fr });

@@ -236,7 +236,8 @@
   const SHEET_HTML = "https://docs.google.com/spreadsheets/d/" + SHEET_ID_REAL + "/htmlview";
   const CSV_CACHE = "ishop_record_gerencia_csv_v1";
   const CACHE_MIN = 60;   // minutos que dura la copia antes de volver a leer la hoja
-  const EXCLUIDOS = ["mari gonzalez", "fernando acuna"];
+  const EXCLUIDOS = ["fernando acuna"];
+  const FUERA_RANKING = ["mari gonzalez"];   // aparece con sus puntos, pero NO participa en el ranking de vendedores
 
   const CONCEPTOS = ["mac", "accesorio para mac", "applecare mac", "ipad", "accesorio para ipad", "applecare ipad", "iphone", "accesorio para iphone",
     "applecare ios", "switch up ios", "iphone for life", "buyback", "watch (todas las series)", "accesorio para watch", "applecare watch",
@@ -297,7 +298,7 @@
       }
       const dia = [0, 0, 0, 0, 0, 0, 0];
       filas.forEach(f => f.d.forEach((v, n) => { dia[n] += v * f.pp; }));
-      personas.push({ nombre, filas, total: filas.reduce((a, f) => a + f.pts, 0), dia });
+      personas.push({ nombre, filas, total: filas.reduce((a, f) => a + f.pts, 0), dia, fuera: FUERA_RANKING.indexOf(norm(nombre)) >= 0 });
     }
     return { semana, personas };
   }
@@ -323,7 +324,7 @@
 
   // ¿Quién soy? Se deduce del nombre de Ajustes (con apodos). Solo ese nombre abre detalle.
   function miNombre() { try { return String((typeof ishopAjustes === "function" ? ishopAjustes().nombre : JSON.parse(localStorage.getItem("ishop_ajustes") || "{}").nombre) || "").trim(); } catch (e) { return ""; } }
-  const APODOS = { lalo: "eduardo", dani: "daniel", ceci: "cecilia", montse: "montserrat", chucho: "jesus", kolaz: "@cc", kolitaz: "@cc", koli: "@cc" };
+  const APODOS = { lalo: "eduardo", dani: "daniel", ceci: "cecilia", montse: "montserrat", chucho: "jesus", kolaz: "@cc", kolitaz: "@cc", koli: "@cc", maricarmen: "mari" };
   function miClaveSheet(personas) {
     const t = norm(miNombre()).split(" ").filter(Boolean);
     if (!t.length) return null;
@@ -430,7 +431,7 @@
 
     function pintarRanking() {
       const yo = miClaveSheet(datos.personas);
-      const lista = datos.personas.slice().sort((a, b) => b.total - a.total);
+      const lista = datos.personas.filter(p => !p.fuera).sort((a, b) => b.total - a.total), esp = datos.personas.find(p => p.fuera && p.nombre === yo);
       const max = Math.max(1, ...lista.map(p => p.total)), n = lista.length;
       wrap.innerHTML = `<h2>${esc(datos.semana || "Semana")} · Semana actual</h2>${estadoHTML()}
         <div class="rq-seg"><button data-m="sem" class="${modo === "sem" ? "on" : ""}">Semana</button><button data-m="srv" class="${modo === "srv" ? "on" : ""}">% Servicios</button></div>
@@ -439,6 +440,7 @@
           return `<${mine ? "button" : "div"} class="rq-card ${mine ? "me" : ""}" ${mine ? `data-p="${esc(p.nombre)}"` : ""}><span class="rq-av" style="background:${colorDe(p.nombre)}">${esc(p.nombre[0].toUpperCase())}</span>
           <span class="rq-mid"><div class="rq-nm">${esc(p.nombre)}${mine ? "<em>Tú</em>" : ""}</div><div class="rq-bar"><b style="width:${Math.max(3, p.total / max * 100)}%;background:${col}"></b></div></span>
           <span class="rq-pts"><strong>${p.total}</strong><span>pts</span></span></${mine ? "button" : "div"}>`; }).join("")}
+        ${esp ? `<div class="rq-lbl" style="margin-top:14px">TU REGISTRO · NO ENTRA AL RANKING</div><button class="rq-card me" data-p="${esc(esp.nombre)}"><span class="rq-av" style="background:${colorDe(esp.nombre)}">${esc(esp.nombre[0].toUpperCase())}</span><span class="rq-mid"><div class="rq-nm">${esc(esp.nombre)}<em>Tú</em></div></span><span class="rq-pts"><strong>${esp.total}</strong><span>pts</span></span></button>` : ""}
         <div class="rq-hint">${yo ? "Toca tu nombre para ver tu detalle y comparar." : "No identifiqué tu nombre en la hoja. Revisa que tu nombre en Ajustes sea el de siempre."}</div>`}
         <button class="rq-add" data-go="1">＋ Agregar mis ventas de hoy</button>`;
     }
