@@ -2799,6 +2799,9 @@ const DOCS_TC = "Trade In Cancelación";   // Trade In por cancelación de For L
 const DOCS_SUCURSAL = "Morelia";
 const DOCS_BANNERS = ["imágenes/docs/banner.jpg", "imágenes/docs/banner.png"];
 const DOCS_TTL_MS = 48 * 60 * 60 * 1000;
+// Excepción: los registros hechos el 6 de diciembre de 2026 (todos los programas) se conservan hasta el 13 de diciembre de 2026, 23:59.
+const DOCS_EXTRA = { desde: new Date(2026, 11, 6, 0, 0, 0).getTime(), hasta: new Date(2026, 11, 7, 0, 0, 0).getTime(), vence: new Date(2026, 11, 13, 23, 59, 0).getTime() };
+const docsVence = (rec) => { const t = new Date(rec.fecha).getTime(), base = t + DOCS_TTL_MS; return (t >= DOCS_EXTRA.desde && t < DOCS_EXTRA.hasta) ? Math.max(base, DOCS_EXTRA.vence) : base; };
 const DOCS_HOLD_MS = 3000;
 
 /* ---------- Borrador compartido entre pantallas ---------- */
@@ -2854,7 +2857,7 @@ async function docsAll() {
   const all = await docsAllRaw();
   const vivos = [];
   for (const r of all) {
-    if (now - new Date(r.fecha).getTime() > DOCS_TTL_MS) { try { await docsDelete(r.id); } catch (e) {} }
+    if (now > docsVence(r)) { try { await docsDelete(r.id); } catch (e) {} }
     else vivos.push(r);
   }
   return vivos.sort((a, b) => b.fecha.localeCompare(a.fecha));
@@ -2862,9 +2865,9 @@ async function docsAll() {
 docsAll().catch(() => {});   // limpieza al abrir la app
 
 function docsTimeLeft(rec) {
-  const ms = DOCS_TTL_MS - (Date.now() - new Date(rec.fecha).getTime());
+  const ms = docsVence(rec) - Date.now();
   const h = Math.ceil(ms / 3600000);
-  return h <= 1 ? "Se borra en menos de 1 h" : `Se borra en ${h} h`;
+  return h <= 1 ? "Se borra en menos de 1 h" : h > 72 ? `Se borra en ${Math.ceil(h / 24)} días` : `Se borra en ${h} h`;
 }
 
 /* ---------- Fotos: reducir, compartir/descargar ---------- */
