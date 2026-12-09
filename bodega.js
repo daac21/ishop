@@ -1587,7 +1587,7 @@ function buildBodega() {
         </button>
       </div>
 
-      <button class="bx-card bx-hist bx-s-morado" id="bodHist">${BX_ICON.clock}<span>Historial de reportes</span><i class="bx-ch">${BX_ICON.chev}</i></button>
+      <button class="bx-card bx-hist bx-s-morado" id="bodHist">${BX_ICON.doc}<span>Escaneos guardados</span><i class="bx-ch">${BX_ICON.chev}</i></button>
 
       <div class="bod-small"><button class="rojo" id="bodBorrar">Borrar todo</button></div>`;
 
@@ -1607,14 +1607,7 @@ function buildBodega() {
     wrap.querySelector("#bodNV").addEventListener("click", () => navigate({ screen: "bodegaNoVend", title: "Equipos no vendibles" }));
     wrap.querySelector("#bodProx").addEventListener("click", () => navigate({ screen: "bodegaProx", title: "Próximamente" }));
     wrap.querySelector("#bodDemo").addEventListener("click", () => navigate({ screen: "bodegaDemo", title: "Demostración" }));
-    { /* toque normal = Historial de reportes · mantener presionado = Escaneos guardados (oculto) */
-      const hb = wrap.querySelector("#bodHist"); let t = null, largo = false;
-      const stop = () => { clearTimeout(t); t = null; };
-      hb.addEventListener("pointerdown", () => { largo = false; stop(); t = setTimeout(() => { largo = true; navigate({ screen: "bodegaEscaneos", title: "Escaneos guardados" }); }, 700); });
-      ["pointerup", "pointerleave", "pointercancel"].forEach(ev => hb.addEventListener(ev, stop));
-      hb.addEventListener("contextmenu", e => e.preventDefault());
-      hb.addEventListener("click", () => { if (largo) { largo = false; return; } navigate({ screen: "bodegaHist", title: "Historial de reportes" }); });
-    }
+    wrap.querySelector("#bodHist").addEventListener("click", () => navigate({ screen: "bodegaEscaneos", title: "Escaneos guardados" }));
     const vc = wrap.querySelector("#bodVerCambios");
     if (vc) vc.addEventListener("click", () => navigate({ screen: "bodegaDetalle", title: "Cambios del reporte", ts: ult.ts }));
 
@@ -2318,6 +2311,42 @@ function bxEscEditorInline(host, actual, cb, cancel, sugeridos) {
   setTimeout(() => { try { inp.focus({ preventScroll: true }); } catch (_) { inp.focus(); } buscar(); }, 30);
 }
 
+/* Editor de código con la foto a la vista: queda pegado arriba de la pantalla visible (sobre el teclado), con foto, zoom y línea del renglón */
+function bxEscDock(foto, f, titulo) {
+  if (!document.getElementById("bxdCss")) {
+    const st = document.createElement("style"); st.id = "bxdCss"; st.textContent = `
+    .bxd-bd{ position:fixed; inset:0; z-index:100009; background:rgba(0,0,0,.4); }
+    .bxd{ position:fixed; left:0; right:0; top:0; z-index:100010; display:flex; flex-direction:column; background:var(--bg,#f2f2f7); color:var(--text,#111); padding:calc(env(safe-area-inset-top,0px) + 8px) 12px 10px; box-shadow:0 10px 30px rgba(0,0,0,.35); border-radius:0 0 20px 20px; box-sizing:border-box; }
+    .bxd-h{ display:flex; align-items:center; gap:8px; margin-bottom:6px; } .bxd-h b{ flex:1; font-size:15px; } .bxd-z{ display:flex; gap:5px; }
+    .bxd-z button{ border:0; border-radius:9px; padding:6px 10px; font:inherit; font-size:13px; font-weight:800; background:rgba(120,120,128,.18); color:inherit; } .bxd-z button.on{ background:var(--accent,#0071e3); color:#fff; }
+    .bxd-ph{ flex:0 0 auto; overflow:auto; -webkit-overflow-scrolling:touch; border-radius:14px; background:#111; border:1px solid rgba(120,120,128,.35); }
+    .bxd-in{ position:relative; } .bxd-in img{ display:block; max-width:none; -webkit-user-drag:none; }
+    .bxd-ln{ position:absolute; left:0; right:0; height:0; border-top:3px solid #ff2d55; box-shadow:0 0 0 1px rgba(255,45,85,.3), 0 0 14px 3px rgba(255,45,85,.65); pointer-events:none; }
+    .bxd-no{ padding:14px; border-radius:14px; background:rgba(120,120,128,.14); font-size:13.5px; color:var(--text-secondary); }
+    .bxd-e{ flex:1 1 auto; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; display:flex; flex-direction:column; margin-top:8px; }
+    .bxd-e .bxv-ei{ order:1; flex:none; } .bxd-e .bxv-eb{ order:2; flex:none; margin-top:8px; } .bxd-e .bxv-er{ order:3; } .bxd-e .bxv-sg{ order:4; }`; document.head.appendChild(st);
+  }
+  const bd = document.createElement("div"); bd.className = "bxd-bd";
+  const d = document.createElement("div"); d.className = "bxd";
+  d.innerHTML = `<div class="bxd-h"><b></b><span class="bxd-z"><button type="button" data-z="100">1×</button><button type="button" data-z="170">2×</button><button type="button" data-z="260">3×</button></span></div>${foto ? `<div class="bxd-ph"><div class="bxd-in"><img alt=""><i class="bxd-ln"></i></div></div>` : `<div class="bxd-no">Este escaneo no tiene foto guardada.</div>`}<div class="bxd-e"></div>`;
+  d.querySelector(".bxd-h b").textContent = titulo;
+  document.body.append(bd, d);
+  const vv = window.visualViewport, ph = d.querySelector(".bxd-ph"), im = d.querySelector("img"), ln = d.querySelector(".bxd-ln");
+  let zoom = +(window.__bxdZoom || 170);
+  const centrar = () => { if (!ph || !im.naturalWidth) return; const alto = im.offsetHeight; ln.style.top = (f * 100) + "%"; ph.scrollTop = Math.max(0, f * alto - ph.clientHeight / 2); };
+  const poner = () => { im.style.width = zoom + "%"; d.querySelectorAll("[data-z]").forEach(b => b.classList.toggle("on", +b.dataset.z === zoom)); setTimeout(centrar, 30); };
+  const lugar = () => {
+    const alto = vv ? vv.height : window.innerHeight; d.style.transform = "translateY(" + (vv ? vv.offsetTop : 0) + "px)"; d.style.maxHeight = alto + "px";
+    if (ph) ph.style.height = Math.max(100, Math.round(alto * 0.36)) + "px"; setTimeout(centrar, 30);
+  };
+  if (im) { im.onload = poner; im.src = foto; }
+  d.querySelector(".bxd-z").addEventListener("click", e => { const b = e.target.closest("[data-z]"); if (!b) return; zoom = +b.dataset.z; window.__bxdZoom = zoom; poner(); });
+  if (vv) { vv.addEventListener("resize", lugar); vv.addEventListener("scroll", lugar); }
+  window.addEventListener("resize", lugar); lugar(); poner();
+  const quitar = () => { if (vv) { vv.removeEventListener("resize", lugar); vv.removeEventListener("scroll", lugar); } window.removeEventListener("resize", lugar); d.remove(); bd.remove(); };
+  return { host: d.querySelector(".bxd-e"), quitar };
+}
+
 /* ---- Detalle (vista de verificación): foto fija arriba con línea guía, renglones grandes abajo ---- */
 function bxEscCss3() {
   if (document.getElementById("bxEscCss3")) return;
@@ -2395,7 +2424,8 @@ function bxvCssExtra() {
 function buildBodegaEscaneo(ts) {
   bodegaEstilos(); bxEscCss(); bxEscCss3(); bxvCssExtra();
   const wrap = document.createElement("div"); wrap.className = "bod-wrap bx bx-t-morado bxv";
-  let base = null, w = [], act = 0, zoom = 0, editando = -1, soloRev = false, scrollGuardado = null;
+  let base = null, w = [], act = 0, zoom = 0, editando = -1, soloRev = false, scrollGuardado = null, dockQ = null;
+  const quitarDock = () => { const q = dockQ; dockQ = null; if (q) q(); };
   const deshacer = [], PKEY = "ishop_esc_pos_" + ts;
   const ZOOMS = [100, 160, 240], AKEY = "ishop_esc_linea_" + ts;
   let anchors = []; try { anchors = JSON.parse(localStorage.getItem(AKEY) || "[]") || []; } catch (_) { anchors = []; }
@@ -2546,12 +2576,16 @@ function buildBodegaEscaneo(ts) {
         guardarScroll(); editando = i; pintarLista();
       }));
     });
+    quitarDock();
     wrap.classList.toggle("bxv-editando", editando >= 0);
     if (editando >= 0 && w[editando]) {
       const fila = L.querySelector(`.bxv-r[data-i="${editando}"]`), r = w[editando]; if (fila) fila.classList.add("editando");
-      if (fila) { const h = document.createElement("div"); h.className = "e"; fila.appendChild(h); setTimeout(() => { const tp = $("#bxvTop"); if (tp) scrollContenedor(fila.getBoundingClientRect().top - tp.getBoundingClientRect().bottom - 6); }, 60);
-        const idx = editando;
-        bxEscEditorInline(h, r.upc, nuevo => { snap(); r.upc = nuevo; if (r.estado === "pend") r.estado = ""; r.del = 0; editando = -1; act = idx; pintarLista(); restaurarScroll(); const sig = vecino(1); if (sig !== idx) setTimeout(() => ir(sig, true), 120); }, () => { editando = -1; pintarLista(); restaurarScroll(); }, sugerencias(r)); }
+      if (fila) {
+        const idx = editando, dk = bxEscDock(base.foto, ypos(idx), "Renglón " + (idx + 1) + " · corrige el código");
+        dockQ = dk.quitar; const cierra = () => { quitarDock(); };
+        bxEscEditorInline(dk.host, r.upc, nuevo => { cierra(); snap(); r.upc = nuevo; if (r.estado === "pend") r.estado = ""; r.del = 0; editando = -1; act = idx; pintarLista(); restaurarScroll(); const sig = vecino(1); if (sig !== idx) setTimeout(() => ir(sig, true), 120); }, () => { cierra(); editando = -1; pintarLista(); restaurarScroll(); }, sugerencias(r));
+        const iv = setInterval(() => { if (!wrap.isConnected || !dockQ) { clearInterval(iv); if (!wrap.isConnected) quitarDock(); } }, 500);
+      }
     }
     resumen(); foco(); enfocarLinea(false);
     // la línea sigue al renglón que va quedando arriba al deslizar la lista
