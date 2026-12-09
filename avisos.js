@@ -109,6 +109,11 @@
   .rg-top{ display:flex; align-items:center; gap:8px; } .rg-t{ flex:1; min-width:0; } .rg-t b{ display:block; font-size:15.5px; } .rg-t small{ display:block; margin-top:1px; font-size:13px; color:var(--text-secondary); word-break:break-word; }
   .rg-b{ display:flex; gap:6px; flex:none; } .rg-b button{ width:42px; height:38px; border:1px solid var(--border,#d1d1d6); border-radius:12px; background:var(--surface,#fff); color:var(--text-secondary); font:inherit; font-size:18px; font-weight:800; }
   .rg-b .si.on{ background:#34c759; border-color:#34c759; color:#fff; } .rg-b .no.on{ background:#ff3b30; border-color:#ff3b30; color:#fff; }
+  .rg-del{ margin-top:8px; padding:7px 12px; border:0; border-radius:10px; background:rgba(229,57,46,.12); color:#e5392e; font:inherit; font-size:13px; font-weight:700; }
+  .rp-r{ display:flex; align-items:center; gap:9px; padding:9px 0; border-top:1px solid var(--border,#e5e5ea); } .rp-r:first-child{ border-top:0; } .rp-r input{ width:22px; height:22px; flex:none; }
+  .rp-r .t{ flex:1; min-width:0; } .rp-r b{ font-size:15px; } .rp-r small{ display:block; margin-top:1px; color:var(--text-secondary); font-size:12.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .rp-r .e{ flex:none; font-size:12px; font-weight:800; padding:3px 8px; border-radius:8px; }
+  .rp-r .e.g{ background:#d9f5e0; color:#1f8a3b; } .rp-r .e.r{ background:#fde1de; color:#d4372c; } .rp-r .e.n{ background:rgba(120,120,128,.16); color:var(--text-secondary); }
+  .rp-pv{ display:block; width:100%; border-radius:14px; border:1px solid var(--border,#e5e5ea); margin-bottom:10px; }
   .rg-st{ margin-top:5px; font-size:12.5px; font-weight:700; } .rg-st.g{ color:#248a3d; } .rg-st.r{ color:#e5392e; } .rg-st.n{ color:var(--text-secondary); }
   .rg-ph{ margin-top:6px; padding:0; border:0; background:none; color:var(--accent); font:inherit; font-size:13.5px; font-weight:700; }
   .rg-th{ display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; } .rg-th img{ width:84px; height:84px; object-fit:cover; border-radius:10px; background:#000; }
@@ -322,22 +327,44 @@
   /* ------------------------------ Registro liviano ------------------------------
      Firebase: avh_<persona> = lista de avisos {ts, txt, n (núm. de fotos), ok (1 limpió / 0 no limpió), tok}. SIN fotos.
      Las miniaturas (≈15 KB c/u) se guardan solo en el equipo que envía y se borran a los 45 días. */
-  const histLocal = k => jget("ishop_avh_" + k, []);
+  const esDani = () => claveDe(nombreApp()) === "dani";
+  const histLocal = k => jget("ishop_avh_" + k, []).filter(e => esDani() || !e.p);
+  const tombLocal = k => jget("ishop_avx_" + k, []);
   function histGuardarLocal(k, h) { jset("ishop_avh_" + k, h.slice(0, MAX_HIST)); }
+  /* Lo que mandan Maricarmen, Paulina y los demás vive en avh_<persona> (se ve en el apartado de Dani).
+     Lo que manda Dani vive aparte en avd_<persona> y solo lo lee Dani: no llega a los demás.
+     Lo que Dani borra queda anotado en x (lista de fechas borradas) para que no regrese desde otro teléfono. */
   async function histLeer(k) {
-    let h = histLocal(k);
+    let h = histLocal(k), x = tombLocal(k);
+    const mezcla = (arr, priv) => { const m = {}; h.forEach(e => { m[e.ts] = e; }); arr.forEach(e => { m[e.ts] = Object.assign({}, m[e.ts] || {}, e, priv ? { p: 1 } : {}); }); h = Object.values(m); };
     try {
       if (typeof window.ishopLimGet === "function") {
         const d = await window.ishopLimGet("avh_" + k);
-        if (d && Array.isArray(d.h)) { const m = {}; h.forEach(e => { m[e.ts] = e; }); d.h.forEach(e => { m[e.ts] = Object.assign({}, m[e.ts] || {}, e); }); h = Object.values(m); }
+        if (d) { if (Array.isArray(d.x)) x = Array.from(new Set(x.concat(d.x))); if (Array.isArray(d.h)) mezcla(d.h.filter(e => !e.p), false); }
+        if (esDani()) { const q = await window.ishopLimGet("avd_" + k); if (q && Array.isArray(q.h)) mezcla(q.h, true); }
       }
     } catch (_) {}
+    jset("ishop_avx_" + k, x.slice(-300));
+    h = h.filter(e => !x.includes(e.ts) && (esDani() || !e.p));
     h.sort((a, b) => b.ts - a.ts); h = h.slice(0, MAX_HIST); histGuardarLocal(k, h); return h;
   }
-  function histSubir(k, h) { histGuardarLocal(k, h); if (typeof window.ishopLimSet === "function") conTiempo(window.ishopLimSet("avh_" + k, { h: h.slice(0, MAX_HIST) }), 9000).catch(() => {}); }
+  function histSubir(k, h) {
+    histGuardarLocal(k, h);
+    if (typeof window.ishopLimSet !== "function") return;
+    conTiempo(window.ishopLimSet("avh_" + k, { h: h.filter(e => !e.p).slice(0, MAX_HIST), x: tombLocal(k).slice(-300) }), 9000).catch(() => {});
+    if (esDani()) conTiempo(window.ishopLimSet("avd_" + k, { h: h.filter(e => e.p).slice(0, MAX_HIST) }), 9000).catch(() => {});
+  }
+  async function histBorrar(k, tss) {   // solo Dani: borra de su apartado y del de ellas
+    const x = Array.from(new Set(tombLocal(k).concat(tss))); jset("ishop_avx_" + k, x.slice(-300));
+    const h = (await histLeer(k)).filter(e => !tss.includes(e.ts)); histSubir(k, h);
+    try { if (typeof window.ishopLimGet === "function") { const d = await window.ishopLimGet(docId(k)); if (d && tss.includes(d.ts)) await conTiempo(window.ishopLimSet(docId(k), { txt: "", fotos: [], ts: 0, visto: 0, res: "x" }), 9000); } } catch (_) {}
+    tss.forEach(ts => fotosBorrar(k, ts));
+    return h;
+  }
 
   const idbAbrir = () => new Promise((ok, no) => { try { const r = indexedDB.open("ishop_avisos", 1); r.onupgradeneeded = () => r.result.createObjectStore("f", { keyPath: "id" }); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); } catch (e) { no(e); } });
   async function fotosGuardar(k, ts, imgs) { try { const db = await idbAbrir(); db.transaction("f", "readwrite").objectStore("f").put({ id: k + "_" + ts, ts, imgs }); } catch (_) {} }
+  async function fotosBorrar(k, ts) { try { const db = await idbAbrir(); db.transaction("f", "readwrite").objectStore("f").delete(k + "_" + ts); } catch (_) {} }
   async function fotosLeer(k, ts) { try { const db = await idbAbrir(); return await new Promise(ok => { const r = db.transaction("f").objectStore("f").get(k + "_" + ts); r.onsuccess = () => ok(r.result ? r.result.imgs : null); r.onerror = () => ok(null); }); } catch (_) { return null; } }
   async function fotosPurgar() { try { const db = await idbAbrir(), corte = Date.now() - 45 * 864e5, os = db.transaction("f", "readwrite").objectStore("f"); os.openCursor().onsuccess = e => { const c = e.target.result; if (!c) return; if (c.value.ts < corte) c.delete(); c.continue(); }; } catch (_) {} }
   window.addEventListener("load", () => setTimeout(fotosPurgar, 4000));
@@ -374,7 +401,7 @@
     };
     wrap.querySelector("#avElegir").addEventListener("click", () => { const b = wrap.querySelector("#avSel"); b.hidden = !b.hidden; });
     wrap.querySelector("#avSel").addEventListener("change", e => { const c = e.target.closest("input[data-k]"); if (!c) return; const sel = jget(SEL_KEY, {}); sel[c.dataset.k] = c.checked; jset(SEL_KEY, sel); pinta(); });
-    listarPersonas().then(g => { gente = g; pinta(); });
+    listarPersonas().then(g => { gente = g; pinta(); if (esDani()) Promise.all(g.map(p => histLeer(p.k))).then(pinta).catch(() => {}); });
     return wrap;
   };
 
@@ -409,9 +436,14 @@
         const act = activo && activo.ts === e.ts;
         const extra = act ? ((+activo.visto || 0) >= activo.ts ? " · Enterado ✓ " + hora(activo.visto) : " · Aún sin ver") : "";
         r.innerHTML = `<div class="rg-top"><div class="rg-t"><b>${esc(fDia(e.ts))}</b><small>${esc(e.txt || "(solo fotos)")}</small></div><div class="rg-b"><button type="button" class="si ${e.ok === 1 ? "on" : ""}" aria-label="Limpió">✓</button><button type="button" class="no ${e.ok === 0 ? "on" : ""}" aria-label="No limpió">✗</button></div></div>
-          <div class="rg-st ${estadoCls(e)}">${estadoTxt(e)}${e.tok && e.ok != null ? " · " + esc(fmtFecha(e.tok)) : ""}${esc(extra)}</div>${e.n ? `<button type="button" class="rg-ph">📷 ${e.n} foto${e.n === 1 ? "" : "s"} enviada${e.n === 1 ? "" : "s"}</button><div class="rg-th" hidden></div>` : ""}`;
+          <div class="rg-st ${estadoCls(e)}">${estadoTxt(e)}${e.tok && e.ok != null ? " · " + esc(fmtFecha(e.tok)) : ""}${esc(extra)}${e.byN ? " · Envió " + esc(e.byN) : ""}${e.p ? " · Solo tú" : ""}</div>${esDani() ? `<button type="button" class="rg-del">🗑 Borrar registro</button>` : ""}${e.n ? `<button type="button" class="rg-ph">📷 ${e.n} foto${e.n === 1 ? "" : "s"} enviada${e.n === 1 ? "" : "s"}</button><div class="rg-th" hidden></div>` : ""}`;
         r.querySelector(".si").addEventListener("click", () => marcar(e, 1));
         r.querySelector(".no").addEventListener("click", () => marcar(e, 0));
+        const dl = r.querySelector(".rg-del");
+        if (dl) dl.addEventListener("click", async () => {
+          if (!confirm("¿Borrar este registro? " + (e.p ? "" : "También se borra en el apartado de Maricarmen y Paulina. ") + "No se puede deshacer.")) return;
+          dl.disabled = true; hist = await histBorrar(k, [e.ts]); if (activo && activo.ts === e.ts) activo = null; pintaReg();
+        });
         const ph = r.querySelector(".rg-ph");
         if (ph) ph.addEventListener("click", async () => {
           const th = r.querySelector(".rg-th"); if (!th.hidden) { th.hidden = true; return; }
@@ -455,7 +487,7 @@
       const b = $("#avEnviar"); b.disabled = true; b.textContent = "Enviando…";
       const data = { txt: ta.value.trim(), fotos: fotos.slice(), ts: Date.now(), de: nombreApp() || "Administración", visto: 0 };
       let r; try { r = await conTiempo(window.ishopLimSet(docId(k), data), 9000); } catch (e) { alert("No se pudo enviar (" + ((e && (e.code || e.message)) || "error") + ")."); b.disabled = false; b.textContent = "Enviar aviso"; return; }
-      hist.unshift({ ts: data.ts, txt: data.txt.slice(0, 200), n: data.fotos.length }); hist = hist.slice(0, MAX_HIST); histSubir(k, hist);
+      const yo = nombreApp(); hist.unshift(Object.assign({ ts: data.ts, txt: data.txt.slice(0, 200), n: data.fotos.length }, yo ? { by: claveDe(yo), byN: yo.split(/\s+/)[0] } : {}, esDani() ? { p: 1 } : {})); hist = hist.slice(0, MAX_HIST); histSubir(k, hist);
       if (data.fotos.length) Promise.all(data.fotos.map(u => miniatura(u, 360, 0.5))).then(m => fotosGuardar(k, data.ts, m.filter(Boolean)));
       activo = data; fotos.length = 0; ta.value = ""; pintaFotos(); pintaReg();
       b.textContent = "Enviar aviso";
@@ -681,6 +713,95 @@
     pinta();
   }
 
+
+  /* --- Accesorios → Reporte de limpieza (solo Dani): gráfica, vista previa, PDF y borrado de registros --- */
+  const cargarPdfLib = () => window.PDFLib ? Promise.resolve(window.PDFLib) : new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "libs/pdf-lib.min.js"; sc.onload = () => ok(window.PDFLib); sc.onerror = () => no(new Error("pdf-lib")); document.head.appendChild(sc); });
+  const bytesDe = u => { const b = atob(u.split(",")[1]), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; };
+  const RANGOS = [[7, "7 días"], [30, "30 días"], [90, "3 meses"], [0, "Todo"]];
+  function statsDe(gente, data, rango) {
+    const corte = rango ? Date.now() - rango * 864e5 : 0, filas = [];
+    gente.forEach(p => { const l = (data[p.k] || []).filter(e => e.ts >= corte); filas.push({ p, n: l.length, ok: l.filter(e => e.ok === 1).length, no: l.filter(e => e.ok === 0).length, pe: l.filter(e => e.ok == null).length }); });
+    const con = filas.filter(f => f.n).sort((a, b) => b.ok - a.ok || a.no - b.no || b.n - a.n), sin = filas.filter(f => !f.n);
+    const T = con.reduce((t, f) => ({ n: t.n + f.n, ok: t.ok + f.ok, no: t.no + f.no, pe: t.pe + f.pe }), { n: 0, ok: 0, no: 0, pe: 0 });
+    const por = {}; gente.forEach(p => (data[p.k] || []).filter(e => e.ts >= corte).forEach(e => { const q = e.byN || "Sin dato"; por[q] = (por[q] || 0) + 1; }));
+    return { con, sin, T, por, corte };
+  }
+  function dibujarReporte(st, rango) {
+    const W = 1200, RH = 58, n = st.con.length, extra = st.sin.length ? 110 + Math.ceil(st.sin.map(f => f.p.n).join(", ").length / 70) * 32 : 0, H = 440 + Math.max(1, n) * RH + extra + 150;
+    const cv = document.createElement("canvas"); cv.width = W; cv.height = H; const c = cv.getContext("2d"), F = (w, px) => (w ? w + " " : "") + px + "px Helvetica, Arial, sans-serif";
+    const rr = (x, y, w, h, r) => { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); };
+    c.fillStyle = "#eef1f8"; c.fillRect(0, 0, W, H);
+    const g = c.createLinearGradient(0, 0, W, 220); g.addColorStop(0, "#0a1030"); g.addColorStop(.6, "#16257a"); g.addColorStop(1, "#2f9e6a"); c.fillStyle = g; c.fillRect(0, 0, W, 210);
+    c.fillStyle = "rgba(255,255,255,.7)"; c.font = F("600", 22); c.fillText("ISHOP MORELIA 2665  ·  ACCESORIOS", 60, 64);
+    c.fillStyle = "#fff"; c.font = F("800", 54); c.fillText("Reporte de limpieza", 60, 130);
+    const rt = (RANGOS.find(r => r[0] === rango) || RANGOS[1])[1], hoy = new Date();
+    c.fillStyle = "rgba(255,255,255,.88)"; c.font = F("", 26); c.fillText("Periodo: " + (rango ? "últimos " + rt : "todo el registro") + "  ·  generado el " + hoy.getDate() + " " + MES[hoy.getMonth()] + " " + hoy.getFullYear(), 60, 176);
+    const T = st.T, pct = T.n ? Math.round(T.ok / T.n * 100) : 0;
+    const K = [["Avisos", T.n, "#3b6cf6"], ["Limpiaron", T.ok, "#2fae4a"], ["No limpiaron", T.no, "#e5392e"], ["Sin respuesta", T.pe, "#8a92b0"], ["% limpieza", pct + "%", "#e8780f"]], kw = (W - 120 - 4 * 18) / 5;
+    K.forEach((k, i) => { const x = 60 + i * (kw + 18), y = 250; c.save(); c.shadowColor = "rgba(20,30,70,.14)"; c.shadowBlur = 22; c.shadowOffsetY = 8; c.fillStyle = "#fff"; rr(x, y, kw, 132, 22); c.fill(); c.restore();
+      c.fillStyle = k[2]; rr(x + 20, y + 24, 8, 84, 4); c.fill(); c.fillStyle = "#6b7390"; c.font = F("700", 19); c.fillText(k[0].toUpperCase(), x + 42, y + 52); c.fillStyle = "#111936"; c.font = F("800", 52); c.fillText(String(k[1]), x + 42, y + 108); });
+    let y = 410; c.fillStyle = "#1b2347"; c.font = F("800", 30); c.fillText("Personas a las que se les avisó", 60, y + 18); y += 44;
+    c.fillStyle = "#fff"; c.save(); c.shadowColor = "rgba(20,30,70,.12)"; c.shadowBlur = 22; c.shadowOffsetY = 8; rr(60, y, W - 120, Math.max(1, n) * RH + 28, 24); c.fill(); c.restore();
+    const mx = Math.max(1, ...st.con.map(f => f.n)), bx = 330, bw = W - 60 - 20 - bx - 290;
+    if (!n) { c.fillStyle = "#8a92b0"; c.font = F("", 24); c.fillText("No hay avisos en este periodo.", 90, y + 52); }
+    st.con.forEach((f, i) => { const yy = y + 14 + i * RH;
+      c.fillStyle = "#1b2347"; c.font = F("700", 24); let t = f.p.n; while (c.measureText(t).width > 230 && t.length > 3) t = t.slice(0, -1); c.fillText(t === f.p.n ? t : t + "…", 90, yy + 36);
+      c.fillStyle = "#eef1f8"; rr(bx, yy + 12, bw, 30, 15); c.fill();
+      let x = bx; [[f.ok, "#34c759"], [f.no, "#ff3b30"], [f.pe, "#b6bccf"]].forEach(z => { if (!z[0]) return; const w = Math.max(14, z[0] / mx * bw); c.save(); rr(bx, yy + 12, bw, 30, 15); c.clip(); c.fillStyle = z[1]; c.fillRect(x, yy + 12, w, 30); c.restore(); x += w; });
+      c.fillStyle = "#1b2347"; c.font = F("800", 22); c.fillText(f.ok + " limpió · " + f.no + " no · " + f.pe + " s/r", bx + bw + 16, yy + 36); });
+    y += Math.max(1, n) * RH + 28 + 36;
+    c.font = F("700", 20); [["Limpió", "#34c759"], ["No limpió", "#ff3b30"], ["Sin respuesta", "#b6bccf"]].forEach((z, i) => { const x = 60 + i * 190; c.fillStyle = z[1]; rr(x, y - 16, 20, 20, 6); c.fill(); c.fillStyle = "#4a5272"; c.fillText(z[0], x + 30, y); });
+    y += 36;
+    if (st.sin.length) { c.fillStyle = "#1b2347"; c.font = F("800", 28); c.fillText("Sin avisos en el periodo", 60, y + 20); y += 52; c.fillStyle = "#4a5272"; c.font = F("", 23);
+      let ln = ""; const out = []; st.sin.map(f => f.p.n).forEach(nm => { if (c.measureText(ln + (ln ? ", " : "") + nm).width > W - 140 && ln) { out.push(ln + ","); ln = nm; } else ln += (ln ? ", " : "") + nm; }); if (ln) out.push(ln);
+      out.forEach((l, i) => c.fillText(l, 60, y + i * 32)); y += out.length * 32 + 20; }
+    const por = Object.entries(st.por).sort((a, b) => b[1] - a[1]); if (por.length) { c.fillStyle = "#6b7390"; c.font = F("", 21); c.fillText("Avisos enviados por: " + por.map(z => z[0] + " " + z[1]).join("  ·  "), 60, y + 24); y += 40; }
+    const out = document.createElement("canvas"); out.width = W; out.height = Math.min(H, y + 20); out.getContext("2d").drawImage(cv, 0, 0); return out;
+  }
+  async function pdfDe(cv) {
+    const P = await cargarPdfLib(), doc = await P.PDFDocument.create(), im = await doc.embedJpg(bytesDe(cv.toDataURL("image/jpeg", 0.92)));
+    const w = 595, h = Math.round(w * cv.height / cv.width), pg = doc.addPage([w, h]); pg.drawImage(im, { x: 0, y: 0, width: w, height: h }); return doc.save();
+  }
+  async function entregar(blob, nombre, tipo) {
+    const f = new File([blob], nombre, { type: tipo });
+    try { if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: nombre }); return; } } catch (e) { if (e && e.name === "AbortError") return; }
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = nombre; document.body.appendChild(a); a.click(); a.remove();
+  }
+  async function abrirReporte() {
+    const { body } = capa("Reporte de limpieza");
+    body.innerHTML = `<p class="av-empty">Reuniendo los registros…</p>`;
+    const todos = await listarPersonas(), data = {}, selP = jget(SEL_KEY, {});
+    await Promise.all(todos.map(async p => { data[p.k] = await histLeer(p.k); }));
+    const gente = todos.filter(p => activa(p.k, selP) || (data[p.k] || []).length);
+    let rango = 30, cv = null; const marcados = new Set();
+    const fdia = ts => fDia(ts);
+    const pinta = () => {
+      const st = statsDe(gente, data, rango); cv = dibujarReporte(st, rango);
+      const regs = []; gente.forEach(p => (data[p.k] || []).forEach(e => { if (!rango || e.ts >= st.corte) regs.push({ p, e }); })); regs.sort((a, b) => b.e.ts - a.e.ts);
+      body.innerHTML = `<div class="av-bar" style="margin-bottom:10px">${RANGOS.map(r => `<button type="button" data-rg="${r[0]}" style="${r[0] === rango ? "background:var(--accent,#0071e3);color:#fff" : ""}">${r[1]}</button>`).join("")}</div>
+        <img class="rp-pv" alt="" src="${cv.toDataURL("image/jpeg", 0.85)}">
+        <div class="pr-bt" style="margin:0 0 6px"><button type="button" class="go" data-ac="pdf">Exportar PDF</button><button type="button" data-ac="img">Compartir imagen</button></div>
+        <div class="pr-sec">Registros (${regs.length})</div>
+        <div class="pr-c">${regs.length ? regs.map(x => `<label class="rp-r"><input type="checkbox" data-k="${esc(x.p.k)}" data-ts="${x.e.ts}" ${marcados.has(x.p.k + "|" + x.e.ts) ? "checked" : ""}><span class="t"><b>${esc(x.p.n)}</b><small>${esc(fdia(x.e.ts))}${x.e.byN ? " · " + esc(x.e.byN) : ""}${x.e.p ? " · solo tú" : ""} · ${esc(x.e.txt || "(solo fotos)")}</small></span><span class="e ${estadoCls(x.e)}">${estadoTxt(x.e)}</span></label>`).join("") : `<p class="av-empty">Sin registros en este periodo.</p>`}</div>
+        <div class="pr-bt"><button type="button" data-ac="borrar" style="color:#e5392e" ${marcados.size ? "" : "disabled"}>Borrar seleccionados (${marcados.size})</button></div>
+        <p class="ad-note">Al borrar un registro también desaparece del apartado de Maricarmen y Paulina. Las firmas, puntos y demás datos no se tocan.</p>`;
+    };
+    body.addEventListener("change", e => { const c = e.target.closest("input[data-ts]"); if (!c) return; const id = c.dataset.k + "|" + c.dataset.ts; c.checked ? marcados.add(id) : marcados.delete(id); const b = body.querySelector("[data-ac=borrar]"); if (b) { b.disabled = !marcados.size; b.textContent = "Borrar seleccionados (" + marcados.size + ")"; } });
+    body.addEventListener("click", async e => {
+      const r = e.target.closest("[data-rg]"); if (r) { rango = +r.dataset.rg; pinta(); return; }
+      const b = e.target.closest("[data-ac]"); if (!b) return;
+      if (b.dataset.ac === "pdf") { b.disabled = true; try { const by = await pdfDe(cv), d = new Date(); await entregar(new Blob([by], { type: "application/pdf" }), "Reporte-limpieza-" + d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()) + ".pdf", "application/pdf"); } catch (_) { alert("No se pudo generar el PDF."); } b.disabled = false; }
+      else if (b.dataset.ac === "img") { const bl = await new Promise(rs => cv.toBlob(rs, "image/png")); if (bl) entregar(bl, "Reporte-limpieza.png", "image/png"); }
+      else if (b.dataset.ac === "borrar") {
+        if (!marcados.size || !confirm("¿Borrar " + marcados.size + " registro(s)? También se borran en el apartado de Maricarmen y Paulina. No se puede deshacer.")) return;
+        b.disabled = true; const porK = {}; marcados.forEach(id => { const [k, ts] = id.split("|"); (porK[k] = porK[k] || []).push(+ts); });
+        for (const k of Object.keys(porK)) data[k] = await histBorrar(k, porK[k]);
+        marcados.clear(); pinta();
+      }
+    });
+    pinta();
+  }
+
   /* --- Accesorios: tarjetas (primera: Limpieza) --- */
   const buildAvisosLista = window.buildAvisos;
   window.buildAvisos = function () {
@@ -688,6 +809,7 @@
     const hub = () => {
       host.innerHTML = `<div class="ad-hero"><h2>Accesorios</h2><p>Elige un apartado.</p></div>`;
       host.appendChild(dsRow({ icon: IC.aviso, jw: "rose", label: "Limpieza", sub: "Avisos y registro por persona", onClick: lista }));
+      if (esDani()) host.appendChild(dsRow({ icon: sv(`<path d="M5 20V11M12 20V4M19 20v-6"/>`), jw: "green", label: "Reporte de limpieza", sub: "Gráfica, PDF y borrar registros", onClick: abrirReporte }));
       host.appendChild(dsRow({ icon: IC.users, jw: "blue", label: "Especialistas de accesorios", sub: "Check-list y accesorios por día", onClick: () => { try { if (typeof window.ishopEspecialistas !== "function") { alert("Falta subir el archivo especialistas.js (y el index.html nuevo)."); return; } window.ishopEspecialistas(); } catch (e) { alert("Error al abrir: " + (e && e.message)); } } }));
     };
     const lista = () => {

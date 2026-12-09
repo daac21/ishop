@@ -539,4 +539,21 @@
     if (!datos || !ts || Date.now() - ts > CACHE_MIN * 60000) refrescar();
     return wrap;
   };
+
+  /* Solo lectura para el check-list de especialistas: AppleCare por día (dom–sáb) de una persona, tomado de la hoja del récord del equipo. */
+  window.ishopRecordAC = async function (quien) {
+    let c = null; try { c = JSON.parse(localStorage.getItem(CSV_CACHE) || "null"); } catch (e) {}
+    if (!c || !c.csv || (Date.now() - (c.ts || 0)) > CACHE_MIN * 60000) {
+      try { const csv = await bajarCSV(); c = { csv, ts: Date.now() }; try { localStorage.setItem(CSV_CACHE, JSON.stringify(c)); } catch (e) {} } catch (e) {}
+    }
+    if (!c || !c.csv) return null;
+    const d = parseGerencia(c.csv), ps = d.personas, nm = x => norm(x.nombre);
+    const p = quien === "maricarmen"
+      ? ps.find(x => /mari ?gonzalez|maricarmen/.test(nm(x)))
+      : (ps.find(x => /soto/.test(nm(x)) && /paulina|pau/.test(nm(x))) || ps.find(x => /^r\.? ?pau\b/.test(nm(x))) || ps.find(x => nm(x).split(" ")[0] === "paulina"));
+    if (!p) return { nombre: "", semana: d.semana, ac: null };
+    const ac = [0, 0, 0, 0, 0, 0, 0];
+    p.filas.forEach(f => { if ([2, 5, 8, 14, 19].indexOf(f.idx) >= 0) f.d.forEach((v, n) => { ac[n] += v; }); });
+    return { nombre: p.nombre, semana: d.semana, ac };
+  };
 })();

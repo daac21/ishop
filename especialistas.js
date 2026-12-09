@@ -15,19 +15,19 @@
   const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
   // tipo: d = diaria (meta = días laborales) · s = semanal (meta fija) · c = contador · ac = toma las ventas de AppleCare de "Accesorios por día"
   const TAREAS = [
-    { id: "t1", tipo: "d", t: "Revisar limpieza de muebles, cajas de accesorios, evitando que se acumule polvo en los mismos, alineación de ganchos", b: "(Revisión Diaria, Poner énfasis en cajas blancas)" },
-    { id: "t2", tipo: "d", t: "Revisar estado de etiquetas de manera que no queden rastros de pegamento en las cajas y de ser necesario cambiarlas", b: "(Revisión Diaria)" },
-    { id: "t3", tipo: "d", t: "Elaboración diaria de ofertas vencidas, aplicadas y/o cambios de costo", b: "(Rev. Diaria)" },
-    { id: "t4", tipo: "d", t: "Revisión diaria de sensores con la intención que suenen las antenas de la entrada", b: "(Revisión Diaria)" },
-    { id: "t5", tipo: "d", t: "Revisión visual diaria de muebles en todo momento, evitando que queden huecos en los mismos", b: "(Rev. Diaria)" },
-    { id: "t6", tipo: "d", t: "Kardex 5 artículos diarios", b: "(Revisión. Diaria)" },
-    { id: "t7", tipo: "s", meta: 1, t: "Reporte de lento desplazamiento", b: "(Rev. Mensual)" },
-    { id: "t8", tipo: "d", t: "Listas de costos mesas", b: "" },
-    { id: "t9", tipo: "s", meta: 2, t: "Conteo de micas", b: "(2 veces por semana cotejando los dummy's, Lunes y Jueves)" },
-    { id: "t10", tipo: "s", meta: 1, t: "Envío de fotos de todos los muebles de accesorios", b: "( de acuerdo al calendario establecido )" },
-    { id: "t11", tipo: "s", meta: 1, t: "Capacitación continua a asesores respecto a nuevos productos y aquellos con lento desplazamientos a manera de clínicas o juntas, haciendo demostraciones si el producto lo amerita", b: "(Una vez a la semana)" },
-    { id: "t12", tipo: "c", meta: 125, t: "Venta de cubos RokaCase, teniendo como objetivo incremento de ventas y se haga mención en el boletín", b: "(Buscar crecimiento mensual con apoyo de Gerencia, Supervisor de Zona y Supervisor de Accesorios)" },
-    { id: "t13", tipo: "ac", meta: 3, t: "Venta de al menos 3 Apple Care a la semana", b: "(Apple Care general de acuerdo al tipo de tienda)" },
+    { id: "t1", s: "Limpieza de muebles y cajas", tipo: "d", t: "Revisar limpieza de muebles, cajas de accesorios, evitando que se acumule polvo en los mismos, alineación de ganchos", b: "(Revisión Diaria, Poner énfasis en cajas blancas)" },
+    { id: "t2", s: "Etiquetas sin pegamento", tipo: "d", t: "Revisar estado de etiquetas de manera que no queden rastros de pegamento en las cajas y de ser necesario cambiarlas", b: "(Revisión Diaria)" },
+    { id: "t3", s: "Ofertas y cambios de costo", tipo: "d", t: "Elaboración diaria de ofertas vencidas, aplicadas y/o cambios de costo", b: "(Rev. Diaria)" },
+    { id: "t4", s: "Sensores y antenas", tipo: "d", t: "Revisión diaria de sensores con la intención que suenen las antenas de la entrada", b: "(Revisión Diaria)" },
+    { id: "t5", s: "Revisión visual de muebles", tipo: "d", t: "Revisión visual diaria de muebles en todo momento, evitando que queden huecos en los mismos", b: "(Rev. Diaria)" },
+    { id: "t6", s: "Kardex 5 artículos", tipo: "d", t: "Kardex 5 artículos diarios", b: "(Revisión. Diaria)" },
+    { id: "t7", s: "Lento desplazamiento", tipo: "s", meta: 1, t: "Reporte de lento desplazamiento", b: "(Rev. Mensual)" },
+    { id: "t8", s: "Listas de costos mesas", tipo: "d", t: "Listas de costos mesas", b: "" },
+    { id: "t9", s: "Conteo de micas", tipo: "s", meta: 2, t: "Conteo de micas", b: "(2 veces por semana cotejando los dummy's, Lunes y Jueves)" },
+    { id: "t10", s: "Fotos de muebles", tipo: "s", meta: 1, t: "Envío de fotos de todos los muebles de accesorios", b: "( de acuerdo al calendario establecido )" },
+    { id: "t11", s: "Capacitación a asesores", tipo: "s", meta: 1, t: "Capacitación continua a asesores respecto a nuevos productos y aquellos con lento desplazamientos a manera de clínicas o juntas, haciendo demostraciones si el producto lo amerita", b: "(Una vez a la semana)" },
+    { id: "t12", s: "Cubos RokaCase", tipo: "c", meta: 125, t: "Venta de cubos RokaCase, teniendo como objetivo incremento de ventas y se haga mención en el boletín", b: "(Buscar crecimiento mensual con apoyo de Gerencia, Supervisor de Zona y Supervisor de Accesorios)" },
+    { id: "t13", s: "Apple Care", tipo: "ac", meta: 3, t: "Venta de al menos 3 Apple Care a la semana", b: "(Apple Care general de acuerdo al tipo de tienda)" },
   ];
 
   /* ---------- utilidades ---------- */
@@ -46,7 +46,7 @@
   function leer(k, off) {
     const o = jget(kSem(k, off), {}) || {}, c = {};
     TAREAS.forEach(t => { c[t.id] = num7(o.c && o.c[t.id], 0); });
-    return { c, de: num7(o.de, 0), a: num7(o.a, null), ac: num7(o.ac, null), b: num7(o.b, null) };
+    return { c, de: num7(o.de, 0), a: num7(o.a, null), ac: num7(o.ac, null), b: num7(o.b, null), src: Object.assign({ t13: "acc" }, o.src || {}), mi: +o.mi === 1 ? 1 : 2 };
   }
   const timers = {};
   function guardar(k, off, d) {
@@ -72,11 +72,21 @@
   const cargarImg = src => new Promise(res => { if (!src) return res(null); const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
 
   /* ---------- cálculo del check-list ---------- */
-  function calc(d) {
-    const lab = 7 - d.de.filter(Boolean).length;
+  const recCache = {};   // récord del equipo por persona (solo lectura)
+  const recVals = (k, off) => (off || 0) === 0 && recCache[k] && recCache[k].ac ? recCache[k].ac : null;
+  const diaDe = (ini, j) => { const f = new Date(ini); f.setDate(ini.getDate() + j); return f; };
+  /* Lento desplazamiento (mensual): del 1 al 9 se marca a mano; del 10 en adelante queda bloqueado y se marca solo
+     una vez por semana, el mismo día de la semana en que cae el 10 de ese mes. */
+  const lentoAuto = f => f.getDate() >= 10 && new Date(f.getFullYear(), f.getMonth(), 10).getDay() === f.getDay();
+  function calc(d, off, k) {
+    const lab = 7 - d.de.filter(Boolean).length, ini = semIni(off || 0), rec = recVals(k, off);
+    const hoyF = new Date(); hoyF.setHours(23, 59, 59, 999);
     return TAREAS.map(t => {
-      const vals = t.tipo === "ac" ? d.ac.map(v => v || 0) : d.c[t.id];
-      const P = vals.reduce((a, b) => a + (+b || 0), 0), M = t.tipo === "d" ? Math.max(1, lab) : t.meta;
+      let vals;
+      if (t.id === "t7") vals = [0, 1, 2, 3, 4, 5, 6].map(j => { const f = diaDe(ini, j); return d.de[j] ? 0 : lentoAuto(f) && f <= hoyF ? 1 : (f.getDate() < 10 && d.c.t7[j] ? 1 : 0); });
+      else if (t.tipo === "ac") { const man = d.c[t.id].map(v => +v || 0), sr = (d.src && d.src[t.id]) || "acc"; vals = sr === "man" ? man : sr === "rec" ? (rec || man) : d.ac.map(v => v || 0); }
+      else vals = d.c[t.id];
+      const P = vals.reduce((a, b) => a + (+b || 0), 0), M = t.tipo === "d" ? Math.max(1, lab) : t.id === "t9" ? (d.mi === 1 ? 1 : 2) : t.meta;
       return { P, M, pct: Math.round(P / M * 100), vals };
     });
   }
@@ -95,8 +105,8 @@
   function paloma(c, cx, cy, s) { c.save(); c.strokeStyle = "#111"; c.lineWidth = Math.max(3, s / 7); c.lineCap = "round"; c.lineJoin = "round"; c.beginPath(); c.moveTo(cx - s * .36, cy + s * .02); c.lineTo(cx - s * .1, cy + s * .3); c.lineTo(cx + s * .4, cy - s * .32); c.stroke(); c.restore(); }
   const colorPct = p => p >= 75 ? "#b3e69b" : p >= 40 ? "#e6e98f" : p >= 15 ? "#f7c98b" : "#f7a191";
 
-  async function dibujarChk(p, off, d) {
-    const rows = calc(d), W = 1600, RH = 59, TOP = 300, H = TOP + 40 + TAREAS.length * RH + 46 + 24;
+  async function dibujarChk(p, off, d, k) {
+    const rows = calc(d, off, k), W = 1600, RH = 59, TOP = 300, H = TOP + 40 + TAREAS.length * RH + 46 + 24;
     const cv = document.createElement("canvas"); cv.width = W; cv.height = H; const c = cv.getContext("2d");
     c.fillStyle = "#fff"; c.fillRect(0, 0, W, H); c.textBaseline = "alphabetic";
     const im = await cargarImg(fotoChk(p));
@@ -128,7 +138,7 @@
       [[xP, 48, "#ffd04a", r.P], [xM, 48, "#ffd04a", r.M]].forEach(z => { c.fillStyle = z[2]; c.fillRect(z[0], y, z[1], RH); c.strokeStyle = "#9a9a9a"; c.strokeRect(z[0], y, z[1], RH); c.fillStyle = "#111"; c.font = "bold 24px Helvetica, Arial, sans-serif"; cen(c, String(z[3]), z[0], y + 37, z[1]); });
       c.fillStyle = colorPct(r.pct); c.fillRect(xPc, y, 70, RH); c.strokeStyle = "#9a9a9a"; c.strokeRect(xPc, y, 70, RH); c.fillStyle = "#111"; c.font = "22px Helvetica, Arial, sans-serif"; cen(c, r.pct + "%", xPc, y + 36, 70);
       c.fillStyle = "#fff"; c.fillRect(xT, y, WT, RH); c.strokeStyle = "#9a9a9a"; c.strokeRect(xT, y, WT, RH);
-      c.fillStyle = "#111"; const n = (() => { c.save(); const k = envolver(c, [{ t: t.t }, { t: t.b, bold: true }], xT + 8, y + 24, WT - 16, 24); c.restore(); return k; })();
+      c.fillStyle = "#111"; const n = (() => { c.save(); const kk = envolver(c, [{ t: t.t }, { t: t.id === "t9" && d.mi === 1 ? "(1 vez por semana cotejando los dummy's)" : t.b, bold: true }], xT + 8, y + 24, WT - 16, 24); c.restore(); return kk; })();
     });
     const yt = TOP + TAREAS.length * RH;
     c.fillStyle = "#62d62f"; c.fillRect(X0, yt, W - 32 - X0, 46); c.strokeStyle = "#9a9a9a"; c.strokeRect(X0, yt, W - 32 - X0, 46);
@@ -226,6 +236,29 @@
   `;
   const st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
 
+  const css2 = `
+  .e2-hero{ display:flex; align-items:center; gap:12px; margin:2px 0 10px; padding:11px 14px; border-radius:16px; background:linear-gradient(135deg,#17306b,#1f5f4a); color:#fff; }
+  .e2-big{ font-size:30px; font-weight:800; letter-spacing:-.02em; line-height:1.05; } .e2-hero small{ display:block; font-size:12px; color:#c4d4e8; margin-top:2px; }
+  .e2-bar{ flex:1; height:8px; border-radius:5px; background:rgba(255,255,255,.2); overflow:hidden; } .e2-bar i{ display:block; height:100%; background:linear-gradient(90deg,#7be05a,#34c759); }
+  .e2-g{ display:grid; grid-template-columns:112px repeat(7,minmax(0,1fr)); gap:3px; align-items:center; }
+  .e2-dl{ font-size:11.5px; font-weight:700; color:#2bb5a8; padding-left:4px; }
+  .e2-dd{ height:24px; padding:0; border-radius:8px; border:1px dashed var(--border,#c7c7cc); background:transparent; color:var(--text-secondary,#8e8e93); font:inherit; font-size:9.5px; font-weight:800; }
+  .e2-dd.on{ background:#2bb5a8; border:1px solid #2bb5a8; color:#022; }
+  .e2-dh{ height:42px; margin-top:3px; border-radius:10px; background:var(--surface,#fff); border:1px solid var(--border,#e5e5ea); display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:10px; font-weight:600; color:var(--text-secondary,#8e8e93); }
+  .e2-dh b{ font-size:15px; color:var(--text,#111); line-height:1.1; } .e2-dh.hoy{ border-color:#ffd60a; box-shadow:0 0 0 1px #ffd60a inset; } .e2-dh.hoy b{ color:#d99a00; } .e2-dh.de{ background:rgba(43,181,168,.18); border-color:#2bb5a8; }
+  .e2-t{ margin-top:5px; padding:5px 4px 5px 0; border-radius:13px; background:var(--surface,#fff); border:1px solid var(--border,#e5e5ea); position:relative; overflow:hidden; }
+  .e2-t:before{ content:""; position:absolute; left:0; top:0; bottom:0; width:4px; background:var(--c); }
+  .e2-l{ padding-left:12px; line-height:1.15; } .e2-l b{ display:block; font-size:11.5px; font-weight:650; } .e2-l small{ display:inline-block; margin-top:3px; font-size:10px; font-weight:800; padding:1px 6px; border-radius:7px; color:#111; } .e2-l em{ font-style:normal; font-size:9.5px; color:var(--text-secondary,#8e8e93); margin-left:4px; }
+  .e2-c{ height:30px; padding:0; border-radius:9px; border:1.8px solid #8e8e99; background:transparent; display:grid; place-items:center; font:inherit; font-size:15px; color:var(--text,#111); }
+  .e2-c.k{ background:linear-gradient(135deg,#46d36a,#2aa84f); border-color:#46d36a; color:#04200c; font-weight:900; }
+  .e2-c.z{ background:rgba(43,181,168,.18); border:1.5px solid #2bb5a8; color:#1d8a80; font-size:10px; font-weight:800; }
+  .e2-c.n{ border-color:var(--border,#c7c7cc); font-size:13px; font-weight:800; } .e2-c.lk{ background:rgba(120,120,128,.16); border-color:transparent; font-size:12px; }
+  .e2-sub{ grid-column:1/-1; display:flex; align-items:center; flex-wrap:wrap; gap:6px; padding:4px 4px 2px 12px; font-size:10.5px; color:var(--text-secondary,#8e8e93); } .e2-full{ display:block; line-height:1.35; font-size:12px; }
+  .e2-seg{ display:inline-flex; background:rgba(120,120,128,.16); border-radius:9px; padding:2px; gap:2px; } .e2-seg span{ padding:4px 9px; border-radius:7px; font-size:10.5px; font-weight:700; color:var(--text-secondary,#8e8e93); } .e2-seg .on{ background:var(--accent,#0071e3); color:#fff; }
+  .e2-lk{ padding:3px 8px; border-radius:8px; font-weight:700; background:rgba(255,159,10,.16); color:#b86e00; }
+  `;
+  const st2 = document.createElement("style"); st2.textContent = css2; document.head.appendChild(st2);
+
   function modalPerfil({ titulo, sub, campos, foto, valores, validar, ok }) {   // devuelve Promise<valores | null> (null = saltar)
     return new Promise(res => {
       const m = document.createElement("div"); m.className = "es-mod"; let fotoV = valores.foto || "";
@@ -266,13 +299,34 @@
       datos = datos || leer(k, off);
       const semBar = `<div class="es-sem"><button type="button" data-w="-1" class="${off === -1 ? "on" : ""}">Semana anterior</button><button type="button" data-w="0" class="${off === 0 ? "on" : ""}">Esta semana</button></div>`;
       if (vista === "chk") {
-        tit.textContent = "Check-list"; const r = calc(datos);
-        body.innerHTML = `<div class="es-h"><h2>Check-list</h2><p>Semana del ${esc(semTxt(off))}</p></div>${semBar}
-          <div class="es-h" style="margin-bottom:6px"><p style="font-weight:700">Días de descanso (DE)</p></div>
-          <div class="es-de">${DIAS_L.map((n, i) => `<button type="button" data-de="${i}" class="${datos.de[i] ? "on" : ""}">${n.slice(0, 3)}</button>`).join("")}</div>
-          ${TAREAS.map((t, i) => { const x = r[i], auto = t.tipo === "ac"; return `<div class="es-t"><p>${esc(t.t)} <b>${esc(t.b)}</b></p><div class="es-g">${DIAS.map((l, j) => `<small>${l}</small>`).join("")}${x.vals.map((v, j) => datos.de[j] ? `<div class="z">DE</div>` : (t.tipo === "c" ? `<button type="button" data-n="${t.id}" data-j="${j}" class="${v ? "n" : ""}">${v || ""}</button>` : auto ? `<div class="${v ? "n" : ""}">${v || ""}</div>` : `<button type="button" data-ck="${t.id}" data-j="${j}" class="${v ? "v" : ""}">${v ? "✓" : ""}</button>`)).join("")}</div>
-            <div class="es-r"><span>${auto ? "Se toma de “Accesorios por día” (AC)" : t.tipo === "c" ? "Toca +1 · mantén presionado −1" : ""}</span><span><b>${x.P}</b> de ${x.M} · <b>${x.pct}%</b></span></div></div>`; }).join("")}
-          <div class="es-tot"><span>Total</span><span>${totalPct(r)}%</span></div>
+        tit.textContent = "Check-list"; const r = calc(datos, off, k), ini = semIni(off), hoyI = new Date().getDay(), tp = totalPct(r);
+        const col = p => p >= 75 ? "#34c759" : p >= 40 ? "#ffd60a" : p >= 15 ? "#ff9f0a" : "#ff6b5e";
+        const cc = { d: "#4d7cff", s: "#b66dff", c: "#ff9f0a", ac: "#34c759" };
+        const seg = (arr, act, attr) => `<span class="e2-seg">${arr.map(z => `<span data-${attr}="${z[0]}" class="${String(act) === String(z[0]) ? "on" : ""}">${z[1]}</span>`).join("")}</span>`;
+        const cab = DIAS_L.map((n, j) => { const f = diaDe(ini, j); return `<div class="e2-dh ${datos.de[j] ? "de" : ""} ${off === 0 && j === hoyI ? "hoy" : ""}">${n.slice(0, 3)}<b>${f.getDate()}</b></div>`; }).join("");
+        const fila = (t, i) => {
+          const x = r[i], f0 = (j, cont) => datos.de[j] ? `<div class="e2-c z">DE</div>` : cont;
+          let cel = "", sub = "";
+          if (t.id === "t7") {
+            cel = x.vals.map((v, j) => f0(j, v ? `<div class="e2-c k">✓</div>` : diaDe(ini, j).getDate() < 10 ? `<button type="button" class="e2-c" data-ck="t7" data-j="${j}"></button>` : `<div class="e2-c lk">🔒</div>`)).join("");
+            sub = `<span class="e2-lk">🔒 Del 1 al 9 se marca a mano · del 10 se marca solo una vez por semana</span>`;
+          } else if (t.tipo === "c") {
+            cel = x.vals.map((v, j) => f0(j, `<button type="button" class="e2-c n" data-n="${t.id}" data-j="${j}">${v || 0}</button>`)).join("");
+            sub = `<span class="e2-nt">Toca +1 · mantén presionado −1</span>`;
+          } else if (t.tipo === "ac") {
+            const sr = datos.src.t13 || "acc", rc = recCache[k], edit = sr === "man";
+            cel = x.vals.map((v, j) => f0(j, edit ? `<button type="button" class="e2-c n" data-n="${t.id}" data-j="${j}">${v || 0}</button>` : `<div class="e2-c n">${v || 0}</div>`)).join("");
+            sub = seg([["man", "Manual"], ["rec", "Récord"], ["acc", "Accesorios"]], sr, "src") + `<span class="e2-nt">${sr === "rec" ? (rc && rc.ac ? esc(rc.nombre) + (rc.semana ? " · " + esc(rc.semana) : "") : off !== 0 ? "Récord solo trae la semana actual · se usan los manuales" : rc === undefined ? "Cargando récord…" : "Sin datos del récord · se usan los manuales") : sr === "acc" ? "Desde Accesorios por día" : "Toca +1 · mantén presionado −1"}</span>`;
+          } else {
+            cel = x.vals.map((v, j) => f0(j, `<button type="button" class="e2-c ${v ? "k" : ""}" data-ck="${t.id}" data-j="${j}">${v ? "✓" : ""}</button>`)).join("");
+            if (t.id === "t9") sub = seg([[1, "1 vez"], [2, "2 veces"]], datos.mi, "mi") + `<span class="e2-nt">por semana · cambia el %</span>`;
+          }
+          const open = abiertos[t.id];
+          return `<div class="e2-t" style="--c:${t.tipo === "ac" ? cc.ac : t.id === "t7" || t.tipo === "s" ? cc.s : t.tipo === "c" ? cc.c : cc.d}"><div class="e2-g"><div class="e2-l" data-info="${t.id}"><b>${esc(t.s)}</b><small style="background:${col(x.pct)}">${x.pct}%</small><em>${x.P} de ${x.M}</em></div>${cel}${sub ? `<div class="e2-sub">${sub}</div>` : ""}${open ? `<div class="e2-sub e2-full">${esc(t.t)} <b>${esc(t.b)}</b></div>` : ""}</div></div>`;
+        };
+        body.innerHTML = `${semBar}<div class="e2-hero"><div><div class="e2-big">${tp}%</div><small>${esc(persona().n)} · total</small></div><div class="e2-bar"><i style="width:${Math.min(100, tp)}%"></i></div></div>
+          <div class="e2-g"><div class="e2-dl">Descanso ▸</div>${DIAS_L.map((n, j) => `<button type="button" class="e2-dd ${datos.de[j] ? "on" : ""}" data-de="${j}">DE</button>`).join("")}<div></div>${cab}</div>
+          ${TAREAS.map(fila).join("")}
           <button type="button" class="es-go" data-gen="chk">Generar documento</button>`; return;
       }
       if (vista === "dia") {
@@ -289,6 +343,8 @@
       if (vista === "pv") { body.innerHTML = `<div class="es-h"><h2>${prev === "chk" ? "Documento" : "Reporte"}</h2><p>Listo para compartir.</p></div><img class="es-pv" id="espImg" alt=""><button type="button" class="es-go" data-share="1">Compartir</button><button type="button" class="es-go s" data-share="1" data-dl="1">Guardar imagen</button>`; return; }
     }
 
+    const abiertos = {};
+    function cargarRec() { if (!window.ishopRecordAC || !k) return; const kk = k; window.ishopRecordAC(kk).then(r => { const a = JSON.stringify(recCache[kk] || null); recCache[kk] = r || null; if (a !== JSON.stringify(recCache[kk]) && vista === "chk" && k === kk) pinta(); }).catch(() => { if (recCache[kk] === undefined) recCache[kk] = null; }); }
     let ultimo = null;
     async function pedirFoto() {
       if (perfil(k).foto || saltado.foto) return;
@@ -309,12 +365,12 @@
         }
         await pedirFoto();
       }
-      ir(v);
+      ir(v); if (v === "chk" && datos.src.t13 === "rec") cargarRec();
     }
     async function generar(tipo) {
       const p = perfil(k);
       const q = perfil(k), pf = tipo === "chk" ? { nombre: q.nombre || persona().n, emp: q.emp, fotoChk: fotoChk(q) } : { nomRep: q.nomRep || q.nombre || persona().n, fotoRep: fotoRep(q) };
-      const cv = tipo === "chk" ? await dibujarChk(pf, off, datos) : await dibujarRep(pf, off, datos);
+      const cv = tipo === "chk" ? await dibujarChk(pf, off, datos, k) : await dibujarRep(pf, off, datos);
       ultimo = { cv, nombre: (tipo === "chk" ? "Checklist-" : "Reporte-") + persona().n.replace(/\s+/g, "") + "-" + ymd(semIni(off)) };
       ir("pv", tipo); document.getElementById("espImg").src = cv.toDataURL("image/jpeg", .9);
     }
@@ -325,11 +381,14 @@
       if (t.closest("[data-back]")) { if (vista === "pv") ir(prev === "chk" ? "chk" : "dia"); else if (vista === "chk" || vista === "dia") ir("menu"); else ir("pick"); return; }
       if ((b = t.closest("[data-p]"))) { k = b.dataset.p; datos = null; ir("menu"); }
       else if ((b = t.closest("[data-v]"))) entrar(b.dataset.v);
-      else if ((b = t.closest("[data-w]"))) { off = +b.dataset.w; datos = leer(k, off); pinta(); }
+      else if ((b = t.closest("[data-w]"))) { off = +b.dataset.w; datos = leer(k, off); if (vista === "chk" && datos.src.t13 === "rec") cargarRec(); pinta(); }
       else if ((b = t.closest("[data-de]"))) { const j = +b.dataset.de; datos.de[j] = datos.de[j] ? 0 : 1; sv(); pinta(); }
-      else if ((b = t.closest("[data-ck]"))) { const a = datos.c[b.dataset.ck], j = +b.dataset.j; a[j] = a[j] ? 0 : 1; sv(); pinta(); }
+      else if ((b = t.closest("[data-ck]"))) { const a = datos.c[b.dataset.ck], j = +b.dataset.j; if (b.dataset.ck === "t7" && diaDe(semIni(off), j).getDate() >= 10) return; a[j] = a[j] ? 0 : 1; sv(); pinta(); }
       else if ((b = t.closest("[data-n]"))) { if (Date.now() - lpAt < 800) return; const a = datos.c[b.dataset.n], j = +b.dataset.j; a[j] = (a[j] || 0) + 1; sv(); pinta(); }
       else if ((b = t.closest("[data-s]"))) { const a = datos[b.dataset.s], j = +b.dataset.j; a[j] = Math.max(0, (a[j] || 0) + (+b.dataset.d)); sv(); pinta(); }
+      else if ((b = t.closest("[data-src]"))) { datos.src.t13 = b.dataset.src; sv(); if (b.dataset.src === "rec") cargarRec(); pinta(); }
+      else if ((b = t.closest("[data-mi]"))) { datos.mi = +b.dataset.mi === 1 ? 1 : 2; sv(); pinta(); }
+      else if ((b = t.closest("[data-info]"))) { abiertos[b.dataset.info] = !abiertos[b.dataset.info]; pinta(); }
       else if ((b = t.closest("[data-gen]"))) generar(b.dataset.gen);
       else if ((b = t.closest("[data-share]")) && ultimo) compartir(ultimo.cv, ultimo.nombre);
     });
