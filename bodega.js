@@ -189,21 +189,39 @@ function bodegaTextoReporte(rep, fecha) {
 }
 
 /* Lista de {raw,qty} → existencias. Marca para revisar las cantidades poco seguras y los códigos repetidos */
+/* Sección dominante de la hoja (iPhone, iPad…): si casi todo lo seguro es de una sola, un código de otra sección es sospechoso */
+function bodegaSecCat(cat, code) { const e = cat[code]; if (!e) return "Otros"; return typeof exSeccion === "function" ? exSeccion(e.modelo) : (/^iPhone/i.test(e.modelo || "") ? "iPhone" : "Otros"); }
+function bodegaDominante(filas, cat) {
+  const n = {}; let tot = 0;
+  filas.forEach(r => { const q = String(r.raw || "").replace(/\D/g, ""); if (cat[q]) { const s = bodegaSecCat(cat, q); n[s] = (n[s] || 0) + 1; tot++; } });   // solo lecturas exactas del catálogo
+  const top = Object.entries(n).sort((a, b) => b[1] - a[1])[0];
+  return top && tot >= 8 && top[1] / tot >= 0.7 ? top[0] : "";
+}
 function bodegaConstruir(filas, cat) {
   const stock = {}, dudosos = [], nuevos = [], info = {}, rows = [];
   let ignorados = 0;
+  const dom = bodegaDominante(filas, cat);
+  let catDom = null; if (dom) { catDom = {}; Object.keys(cat).forEach(k => { if (bodegaSecCat(cat, k) === dom) catDom[k] = cat[k]; }); }
   filas.forEach((r, i) => {
     const idx = r.idx || i + 1;
     if (/^20\d{11}$/.test(String(r.raw || "").replace(/\D/g, ""))) { ignorados++; rows.push({ n: idx, code: String(r.raw || "").replace(/\D/g, ""), estado: "ign", qty: r.qty }); return; }   // devoluciones / códigos 2021… con cantidad negativa
-    const res = bodegaResolver(r.raw, cat);
+    let res = bodegaResolver(r.raw, cat), rara = "";
+    if (dom && res.estado !== "ok") {   // lo dudoso solo puede corregirse a un código de la sección de la hoja
+      const r2 = bodegaResolver(r.raw, catDom);
+      if ((r2.estado === "ok" || r2.estado === "corregido") && (res.estado === "ilegible" || res.estado === "ambiguo" || res.estado === "nuevo" || bodegaSecCat(cat, res.code) !== dom)) res = r2;
+      else if (res.estado === "corregido" && cat[res.code] && bodegaSecCat(cat, res.code) !== dom) rara = bodegaSecCat(cat, res.code);
+    }
+    if (res.estado === "ok" && dom && cat[res.code] && bodegaSecCat(cat, res.code) !== dom) rara = bodegaSecCat(cat, res.code);
     if (res.estado === "ilegible" || res.estado === "ambiguo") { dudosos.push({ raw: r.raw, qty: r.qty, mini: r.mini || null, idx }); rows.push({ n: idx, code: String(r.raw || "").replace(/\D/g, ""), estado: "dud", qty: r.qty }); return; }
     if (res.estado === "nuevo" && !nuevos.includes(res.code)) nuevos.push(res.code);
     rows.push({ n: idx, code: res.code, estado: res.estado, qty: r.qty });
     const repetido = res.code in stock;
     stock[res.code] = (stock[res.code] || 0) + r.qty;
     const dudCod = res.estado === "corregido" || res.estado === "nuevo";
-    if (r.dudoso || repetido) info[res.code] = { code: res.code, qty: stock[res.code], alt: r.alt == null ? null : r.alt, repetido, raw: r.raw, leido: res.estado === "corregido" ? r.raw : "", idx, mini: r.mini || (info[res.code] && info[res.code].mini) || null };
+    if (r.dudoso || repetido || rara) info[res.code] = { rara: rara ? { sec: rara, dom } : null, dudQty: !!r.dudoso, code: res.code, qty: stock[res.code], alt: r.alt == null ? null : r.alt, repetido, raw: r.raw, leido: res.estado === "corregido" ? r.raw : "", idx, mini: r.mini || (info[res.code] && info[res.code].mini) || null };
   });
+  filas.forEach((r, i) => { if (rows[i] && r.yf != null) rows[i].y = Math.round(r.yf * 10000) / 10000; });
+  rows.forEach(rw => { if (rw.estado === "dud" || rw.estado === "corregido" || rw.estado === "nuevo" || info[rw.code]) rw.rev = 1; });   // renglones que conviene revisar
   return { rows, stock, dudosos, nuevos, leidos: Object.keys(stock).length, revisar: Object.values(info), total: filas.length, ignorados };
 }
 
@@ -257,7 +275,7 @@ function bodegaQuitarBordes(ctx, w, h) {
   const cv = document.createElement("canvas"); cv.width = cw; cv.height = ch;
   const c2 = cv.getContext("2d", { willReadFrequently: true });
   c2.drawImage(ctx.canvas, x0, y0, cw, ch, 0, 0, cw, ch);
-  return { cv, ctx: c2, w: cw, h: ch };
+  return { cv, ctx: c2, w: cw, h: ch, x0, y0 };
 }
 function bodegaBase(img) {
   const W0 = img.naturalWidth, H0 = img.naturalHeight;
@@ -266,15 +284,16 @@ function bodegaBase(img) {
   let cv = document.createElement("canvas"); cv.width = w; cv.height = h;
   let ctx = cv.getContext("2d", { willReadFrequently: true });
   ctx.imageSmoothingQuality = "high"; ctx.drawImage(img, 0, 0, w, h);
+  const hFull = h; let oy = 0;   // alto de la foto completa y cuánto se recortó arriba (para ubicar cada renglón en la foto original)
   { const r = bodegaQuitarBordes(ctx, w, h);   // franjas negras (capturas / fotos con borde) confunden al lector
-    if (r) { cv = r.cv; ctx = r.ctx; w = r.w; h = r.h; } }
+    if (r) { cv = r.cv; ctx = r.ctx; w = r.w; h = r.h; oy = r.y0 || 0; } }
   const im = ctx.getImageData(0, 0, w, h), px = im.data, g = new Uint8ClampedArray(w * h);
   let suma = 0;
   for (let i = 0; i < w * h; i++) { const v = px[i*4] * 0.299 + px[i*4+1] * 0.587 + px[i*4+2] * 0.114; g[i] = v; suma += v; }
   const oscura = suma / (w * h) < 128;   // letras claras sobre fondo oscuro (pantalla) → se invierte
   for (let i = 0; i < w * h; i++) { const v = oscura ? 255 - g[i] : g[i]; px[i*4] = px[i*4+1] = px[i*4+2] = v; px[i*4+3] = 255; }
   ctx.putImageData(im, 0, 0);
-  return { cv, w, h, oscura };
+  return { cv, w, h, oscura, oy, hFull };
 }
 /* Luz despareja: gris / fondo (desenfoque grande) + contraste */
 function bodegaNormalizar(base) {
@@ -296,6 +315,33 @@ function bodegaNormalizar(base) {
       const o = (y*w+x) * 4; px[o] = px[o+1] = px[o+2] = v;
     }
   }
+  ctx.putImageData(im, 0, 0);
+  return { cv, w, h };
+}
+
+/* Fotos grises, con poca luz o con sombra (papel que no se ve blanco): aplana el fondo, une los puntitos de la impresora con un desenfoque
+   mínimo, estira el contraste y oscurece los grises para que solo quede la tinta. Es la que mejor lee esas fotos. */
+function bodegaNormalizarOscuro(base) {
+  const { w, h } = base, n = w * h, cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+  const ctx = cv.getContext("2d", { willReadFrequently: true });
+  ctx.drawImage(base.cv, 0, 0);
+  const im = ctx.getImageData(0, 0, w, h), px = im.data;
+  const box = (src, r) => {
+    const W = w + 1, S = new Float64Array(W * (h + 1)), out = new Float32Array(n);
+    for (let y = 0; y < h; y++) { let f = 0; for (let x = 0; x < w; x++) { f += src[y*w+x]; S[(y+1)*W+x+1] = S[y*W+x+1] + f; } }
+    for (let y = 0; y < h; y++) { const y0 = Math.max(0, y - r), y1 = Math.min(h, y + r + 1);
+      for (let x = 0; x < w; x++) { const x0 = Math.max(0, x - r), x1 = Math.min(w, x + r + 1);
+        out[y*w+x] = (S[y1*W+x1] - S[y0*W+x1] - S[y1*W+x0] + S[y0*W+x0]) / ((x1 - x0) * (y1 - y0)); } }
+    return out;
+  };
+  const g = new Float32Array(n); for (let i = 0; i < n; i++) g[i] = px[i*4];
+  const bg = box(g, Math.max(12, Math.round(Math.min(w, h) / 40)));
+  let f = new Float32Array(n); for (let i = 0; i < n; i++) f[i] = Math.min(255, g[i] / Math.max(bg[i], 1) * 255);
+  f = box(f, 1);
+  const hist = new Uint32Array(256); for (let i = 0; i < n; i++) hist[Math.max(0, Math.min(255, f[i] | 0))]++;
+  const pc = p => { let a = 0; for (let i = 0; i < 256; i++) { a += hist[i]; if (a >= n * p) return i; } return 255; };
+  const lo = pc(0.01), k = 255 / Math.max(20, pc(0.7) - lo);
+  for (let i = 0; i < n; i++) { const x = Math.max(0, Math.min(1, (f[i] - lo) * k / 255)), v = Math.pow(x, 2.2) * 255; px[i*4] = px[i*4+1] = px[i*4+2] = v; px[i*4+3] = 255; }
   ctx.putImageData(im, 0, 0);
   return { cv, w, h };
 }
@@ -538,19 +584,28 @@ function bodegaAfinarCantidad(base, qb, qty) {
 }
 
 /* Cantidad: varias lecturas y se queda con la que más se repite */
+/* La cantidad siempre es "N.00" alineada a la derecha: el ANCHO de la caja (comparado con el ancho de un dígito del código) dice cuántos dígitos tiene.
+   Las lecturas con otro número de dígitos pesan poco. */
+function bodegaDigitosEsperados(fila) {
+  if (!fila.qty || fila.qtyEstimada || !fila.cod || String(fila.raw || "").length < 11) return null;
+  const paso = fila.cod.w / 12, n = Math.round(fila.qty.w / paso) - 3;   // ancho en caracteres − ".00"
+  return n >= 1 && n <= 4 ? n : null;
+}
 async function bodegaLeerCantidad(worker, base, fila) {
   const v = new Map(); let total = 0;
   if (!fila.qty) return { qty: null, share: 0, alt: null };
-  const suma = (n, p) => { v.set(n, (v.get(n) || 0) + p); total += p; };
+  const nEsp = bodegaDigitosEsperados(fila), paso = fila.cod ? fila.cod.w / 12 : 0;
+  const caja = fila.qty;
+  const suma = (n, p, dig) => { if (nEsp && dig !== nEsp) p *= 0.35; v.set(n, (v.get(n) || 0) + p); total += p; };
   const plan = [[44, 0], [64, 0], [44, 2], [64, 3], [64, 2], [44, 3]];
   for (let i = 0; i < plan.length; i++) {
-    const cv = bodegaRecorte(base, fila.qty, plan[i][0], plan[i][1], 0.4, 0.3);
+    const cv = bodegaRecorte(base, caja, plan[i][0], plan[i][1], 0.4, 0.3);
     const { data } = await worker.recognize(cv);
     const t = String(data.text || "").replace(/\s+/g, "");
     let m = t.match(/^(\d{1,4})[.,]\d{2}$/);
-    if (m) suma(+m[1], 1);
-    else if ((m = t.match(/^(\d{1,4})[.,]\d?$/))) suma(+m[1], 0.5);
-    else if ((m = t.match(/^(\d{1,3})00$/))) suma(+m[1], 0.5);   // el punto no se vio: "800" = 8.00
+    if (m) suma(+m[1], 1, m[1].length);
+    else if ((m = t.match(/^(\d{1,4})[.,]\d?$/))) suma(+m[1], 0.5, m[1].length);
+    else if ((m = t.match(/^(\d{1,3})00$/))) suma(+m[1], 0.5, m[1].length);   // el punto no se vio: "800" = 8.00
     if (i >= 2 && total >= 3) { const top = Math.max(...v.values()); if (top === total) break; }
   }
   if (!total) return { qty: null, share: 0, alt: null };
@@ -615,12 +670,12 @@ async function bodegaEscanear(file, onEstado, onProg) {
 
   // 1) vista general: ubica dónde está cada renglón
   const listas = []; let fecha = "";
-  const intentos = [{ norm: false, psm: "6" }, { norm: false, psm: "4" }, { norm: true, psm: "6" }, { norm: true, psm: "4" }];
+  const intentos = [{ norm: false, psm: "6" }, { norm: false, psm: "4" }, { norm: true, psm: "6" }, { norm: true, psm: "4" }, { norm: 2, psm: "6" }, { norm: 2, psm: "4" }];
   for (let i = 0; i < intentos.length; i++) {
     if (i >= 2 && bodegaUnirFilas(listas).length >= 12) break;
     const it = intentos[i];
     onEstado(i === 0 ? "Buscando los renglones…" : "Buscando con otro ajuste…");
-    const cv = it.norm ? bodegaNormalizar(base).cv : base.cv;
+    const cv = it.norm === 2 ? bodegaNormalizarOscuro(base).cv : it.norm ? bodegaNormalizar(base).cv : base.cv;
     await worker.setParameters({ tessedit_char_whitelist: "0123456789.,-/ ", tessedit_pageseg_mode: it.psm, preserve_interword_spaces: "1" });
     const { data } = await worker.recognize(cv, {}, { blocks: true });
     const words = bodegaPalabras(data);
@@ -642,18 +697,20 @@ async function bodegaEscanear(file, onEstado, onProg) {
   }
   await worker.setParameters({ tessedit_char_whitelist: "0123456789.,", tessedit_pageseg_mode: "7" });
   const lista = [], vistos = new Set();
+  const yfDe = f => (base.oy + f.cod.y + f.cod.h / 2) / base.hFull;   // altura del renglón dentro de la foto (0 = arriba, 1 = abajo)
   for (let i = 0; i < filas.length; i++) {
     const res = bodegaResolver(codigos[i], cat);
     if (filas[i].sonda && !(res.estado === "ok" || res.estado === "corregido" || res.estado === "nuevo")) continue;   // la sonda no encontró nada
     if (filas[i].sonda && vistos.has(res.code)) continue;
     onEstado(`Leyendo cantidades… ${i + 1}/${filas.length}`); onProg && onProg(0.5 + (i + 1) / filas.length / 2);
     const q = await bodegaLeerCantidad(worker, base, filas[i]);
-    if (q.qty == null) { if (res.estado === "ilegible" || res.estado === "ambiguo") { lista.push({ raw: codigos[i], qty: 0, idx: i + 1, mini: bodegaMiniFila(base, filas[i]) }); } else lista.push({ raw: codigos[i], qty: 0, dudoso: true, share: 0, idx: i + 1, mini: bodegaMiniFila(base, filas[i]) }); continue; }
+    if (q.qty == null) { if (res.estado === "ilegible" || res.estado === "ambiguo") { lista.push({ yf: yfDe(filas[i]), raw: codigos[i], qty: 0, idx: i + 1, mini: bodegaMiniFila(base, filas[i]) }); } else lista.push({ yf: yfDe(filas[i]), raw: codigos[i], qty: 0, dudoso: true, share: 0, idx: i + 1, mini: bodegaMiniFila(base, filas[i]) }); continue; }
     vistos.add(res.code);
     const dd = q.share < 0.8 || filas[i].qtyEstimada || res.estado === "corregido";
-    lista.push({ raw: codigos[i], qty: q.qty, share: q.share, alt: q.alt, dudoso: dd, idx: i + 1, mini: dd ? bodegaMiniFila(base, filas[i]) : null });
+    lista.push({ yf: yfDe(filas[i]), raw: codigos[i], qty: q.qty, share: q.share, alt: q.alt, dudoso: dd, idx: i + 1, mini: dd ? bodegaMiniFila(base, filas[i]) : null });
   }
   const r = bodegaConstruir(lista, cat);
+  r.revisar.forEach(x => { if (!x.mini && x.idx && filas[x.idx - 1]) x.mini = bodegaMiniFila(base, filas[x.idx - 1]); });   // los de "otra sección" también llevan su recorte de la foto
   r.fecha = fecha;
   return r;
 }
@@ -1628,9 +1685,10 @@ function buildBodega() {
     rev.forEach(x => {
       const nom = bodegaNombre(c, x.code), leido = esc.stock[x.code];
       cards.push(`<div class="bx-rv" data-c="${x.code}">${cab(x.idx, x.code)}
-        <div class="bx-rv-tag q">Cantidad dudosa</div>
+        <div class="bx-rv-tag q">${x.rara && !x.dudQty ? "Revisar código" : "Cantidad dudosa"}</div>
         <div class="bx-rv-upc">${x.code}</div><div class="bx-rv-nom">${bodegaEsc(nom)}</div>
         ${x.leido ? `<div class="bx-rv-nota">El código se leyó como ${bodegaEsc(x.leido)} y lo corregí a este.</div>` : ""}
+        ${x.rara ? `<div class="bx-rv-nota">Este código es de ${bodegaEsc(x.rara.sec)}, pero casi toda la hoja es de ${bodegaEsc(x.rara.dom)}. Compáralo con la foto.</div>` : ""}
         ${x.repetido ? `<div class="bx-rv-nota">Este código salió repetido en la foto.</div>` : ""}
         ${img(x, x.code + " · " + nom)}
         ${demoChk(x.code)}
@@ -2052,6 +2110,7 @@ function bxEscFilas(esc) {
     }
     rows.push({ upc: sigue(r.code), qty: r.qty });
   });
+  { const src = esc.rows || []; rows.forEach((x, i) => { if (src[i]) { if (src[i].y != null) x.yf = src[i].y; if (src[i].rev) x.rev = 1; } }); }   // posición en la foto y "conviene revisar"
   const por = {};
   rows.forEach(r => { if (r.estado || r.del) return; (por[r.upc] = por[r.upc] || []).push(r); });
   Object.keys(por).forEach(u => {
@@ -2233,9 +2292,9 @@ function bxEscModalUpc(actual, cb) {
 }
 
 /* ---- Editor de UPC dentro del mismo renglón (la foto se queda a la vista) ---- */
-function bxEscEditorInline(host, actual, cb, cancel) {
+function bxEscEditorInline(host, actual, cb, cancel, sugeridos) {
   const cat = bodegaCatalogoEscaneo(), entradas = Object.entries(cat), nombre = c => bodegaNombre(cat, c);
-  host.innerHTML = `<input class="bxv-ei" inputmode="numeric" autocomplete="off" placeholder="UPC correcto o nombre del modelo" value="${bodegaEsc(/^\d+$/.test(actual) ? actual : "")}"><div class="bxv-er"></div>
+  host.innerHTML = (sugeridos && sugeridos.length ? `<div class="bxv-sg"><small>Parecidos al que leyó (toca uno para aplicarlo y pasar al siguiente)</small>${sugeridos.map(k => `<button type="button" data-sg="${k}"><b>${k}</b><span>${bodegaEsc(nombre(k))}</span></button>`).join("")}</div>` : "") + `<input class="bxv-ei" inputmode="numeric" autocomplete="off" placeholder="UPC correcto o nombre del modelo" value="${bodegaEsc(/^\d+$/.test(actual) ? actual : "")}"><div class="bxv-er"></div>
     <div class="bxv-eb"><button type="button" data-k="c">Cancelar</button><button type="button" data-k="ok" class="pri" disabled>Aplicar</button></div>`;
   const inp = host.querySelector("input"), res = host.querySelector(".bxv-er"), ok = host.querySelector('[data-k="ok"]'); let sel = "";
   const buscar = () => {
@@ -2250,6 +2309,7 @@ function bxEscEditorInline(host, actual, cb, cancel) {
     }
   };
   res.addEventListener("click", e => { const b = e.target.closest("[data-u]"); if (b) { inp.value = b.dataset.u; buscar(); } });
+  host.querySelectorAll("[data-sg]").forEach(b => b.addEventListener("click", () => cb(b.dataset.sg)));
   inp.addEventListener("input", buscar);
   inp.addEventListener("keydown", e => { if (e.key === "Enter" && sel && !ok.disabled) { e.preventDefault(); inp.blur(); cb(sel); } });
   host.querySelector('[data-k="c"]').addEventListener("click", cancel);
@@ -2318,10 +2378,25 @@ function bxEscCss3() {
   `;
   document.head.appendChild(st);
 }
+function bxvCssExtra() {
+  if (document.getElementById("bxvCss4")) return;
+  const st = document.createElement("style"); st.id = "bxvCss4";
+  st.textContent = `
+  .bxv-strip{ position:relative; height:58px; margin-top:8px; border-radius:14px; overflow:hidden; background:#fff center/auto no-repeat; border:1px solid var(--bx-line); }
+  .bxv-strip::before{ content:""; position:absolute; left:0; right:0; top:50%; height:30px; margin-top:-15px; border-top:2px solid #ff2d55; border-bottom:2px solid #ff2d55; background:rgba(255,45,85,.07); pointer-events:none; }
+  .bxv-r.oculta{ display:none; }
+  .bxv-sg{ display:flex; flex-direction:column; gap:6px; margin:0 0 10px; } .bxv-sg small{ font-size:12px; font-weight:700; color:var(--text-secondary); }
+  .bxv-sg button{ display:block; width:100%; text-align:left; padding:10px 12px; border:1px solid var(--bx-line); border-radius:12px; background:var(--bx-card,#fff); color:var(--text); font:inherit; }
+  .bxv-sg button b{ display:block; font:800 17px ui-monospace,Menlo,monospace; letter-spacing:.02em; } .bxv-sg button span{ display:block; font-size:12.5px; color:var(--text-secondary); }
+  .bxv-tools button:disabled{ opacity:.35; }
+  `;
+  document.head.appendChild(st);
+}
 function buildBodegaEscaneo(ts) {
-  bodegaEstilos(); bxEscCss(); bxEscCss3();
+  bodegaEstilos(); bxEscCss(); bxEscCss3(); bxvCssExtra();
   const wrap = document.createElement("div"); wrap.className = "bod-wrap bx bx-t-morado bxv";
-  let base = null, w = [], act = 0, zoom = 0, editando = -1;
+  let base = null, w = [], act = 0, zoom = 0, editando = -1, soloRev = false, scrollGuardado = null;
+  const deshacer = [], PKEY = "ishop_esc_pos_" + ts;
   const ZOOMS = [100, 160, 240], AKEY = "ishop_esc_linea_" + ts;
   let anchors = []; try { anchors = JSON.parse(localStorage.getItem(AKEY) || "[]") || []; } catch (_) { anchors = []; }
   const clon = o => JSON.parse(JSON.stringify(o));
@@ -2329,7 +2404,15 @@ function buildBodegaEscaneo(ts) {
   const sucio = () => rowsTxt(w) !== rowsTxt(base.rows);
   const $ = q => wrap.querySelector(q);
   const D0 = 0.14, D1 = 0.94;
+  const conY = i => w[i] && w[i].yf != null && isFinite(w[i].yf);
   const ypos = i => {
+    if (conY(i)) return w[i].yf;   // posición real del renglón en la foto (escaneos nuevos)
+    if (w.some((_, k) => conY(k))) {   // renglón sin posición propia (agregado): entre el anterior y el siguiente que sí la tienen
+      let a = i - 1, b = i + 1; while (a >= 0 && !conY(a)) a--; while (b < w.length && !conY(b)) b++;
+      if (a >= 0 && b < w.length) return w[a].yf + (w[b].yf - w[a].yf) * (i - a) / (b - a);
+      if (a >= 0) return Math.min(1, w[a].yf + 0.02 * (i - a));
+      if (b < w.length) return Math.max(0, w[b].yf - 0.02 * (b - i));
+    }
     const n = w.length, step0 = n > 1 ? (D1 - D0) / (n - 1) : 0, pts = anchors.slice().sort((a, b) => a[0] - b[0]);
     if (!pts.length) return D0 + i * step0;
     if (pts.length === 1) return pts[0][1] + (i - pts[0][0]) * step0;
@@ -2344,10 +2427,11 @@ function buildBodegaEscaneo(ts) {
   function armar() {
     wrap.innerHTML = `<div class="bxv-top" id="bxvTop">
         <div class="bxv-photo" id="bxvPh"><div class="bxv-in" id="bxvIn">${base.foto ? `<img src="${base.foto}" alt="">` : base.hayFoto ? `<pre id="bxeCarga">Descargando la foto…</pre>` : `<pre>${bodegaEsc(base.texto || "Escaneo sin foto")}</pre>`}${base.foto || base.hayFoto ? `<i class="bxv-line" id="bxvLn"></i>` : ""}</div></div>
-        <div class="bxv-tools"><span>Toca la foto donde está el renglón para ajustar la línea.</span><button type="button" id="bxvZm">Zoom ${ZOOMS[zoom]}%</button><button type="button" id="bxvRl">Reiniciar línea</button></div>
+        <div class="bxv-tools"><span>${w.some((_, k) => conY(k)) ? "La línea sigue la posición real del renglón." : "Toca la foto donde está el renglón para ajustar la línea."}</span><button type="button" id="bxvUn" disabled>↶ Deshacer</button><button type="button" id="bxvZm">Zoom ${ZOOMS[zoom]}%</button><button type="button" id="bxvRl">Reiniciar línea</button></div>
+        <div class="bxv-strip" id="bxvSt" style="display:none"></div>
         <div class="bxv-focus"><button type="button" class="nv" id="bxvPr">▲</button><div class="fc"><small id="bxvN"></small><b class="fu" id="bxvU"></b><span class="fm" id="bxvM"></span></div><div class="fq"><span id="bxvQ"></span><small>piezas</small></div><button type="button" class="nv" id="bxvNx">▼</button></div>
       </div>
-      <div class="bxv-sumrow"><div class="bxv-sum" id="bxvSum"></div><button type="button" id="bxeRe" class="bxv-re" title="Volver a subir este escaneo a Existencias">↻ Resubir</button></div><div id="bxeAv"></div>
+      <div class="bxv-sumrow"><div class="bxv-sum" id="bxvSum"></div><button type="button" id="bxvFl" class="bxv-re"></button><button type="button" id="bxeRe" class="bxv-re" title="Volver a subir este escaneo a Existencias">↻ Resubir</button></div><div id="bxeAv"></div>
       <div id="bxvList"></div>
       <details class="bxe-log" id="bxvLog"></details>
       <div class="bxv-act"><button type="button" id="bxeRest">Restaurar</button><button type="button" id="bxeGc">Guardar cambios</button><button type="button" id="bxeGt" class="pri">Marcar revisado</button></div>`;
@@ -2363,19 +2447,42 @@ function buildBodegaEscaneo(ts) {
     });
     $("#bxvZm").addEventListener("click", () => { zoom = (zoom + 1) % ZOOMS.length; $("#bxvIn").style.width = ZOOMS[zoom] + "%"; $("#bxvZm").textContent = "Zoom " + ZOOMS[zoom] + "%"; setTimeout(() => enfocarLinea(false), 30); });
     $("#bxvRl").addEventListener("click", () => { anchors = []; try { localStorage.removeItem(AKEY); } catch (_) {} enfocarLinea(true); });
-    $("#bxvPr").addEventListener("click", () => ir(act - 1, true));
-    $("#bxvNx").addEventListener("click", () => ir(act + 1, true));
+    $("#bxvPr").addEventListener("click", () => ir(vecino(-1), true));
+    $("#bxvNx").addEventListener("click", () => ir(vecino(1), true));
+    $("#bxvUn").addEventListener("click", () => { const p = deshacer.pop(); if (!p) return; w = p; editando = -1; pintarLista(); });
+    $("#bxvFl").addEventListener("click", () => { soloRev = !soloRev; pintarLista(); });
     $("#bxeRest").addEventListener("click", () => {
       if (!w.some(r => r.upc !== r.orig.upc || r.qty !== r.orig.qty || r.del)) return;
       if (!confirm("¿Regresar todos los renglones a como los leyó el escaneo?")) return;
-      w.forEach(r => { r.upc = r.orig.upc; r.qty = r.orig.qty; r.estado = r.orig.estado || ""; r.del = 0; if (!r.estado) delete r.estado; }); pintarLista();
+      snap(); w.forEach(r => { r.upc = r.orig.upc; r.qty = r.orig.qty; r.estado = r.orig.estado || ""; r.del = 0; if (!r.estado) delete r.estado; }); pintarLista();
     });
     $("#bxeRe").addEventListener("click", reaplicar);
     $("#bxeGc").addEventListener("click", () => guardar(false));
     $("#bxeGt").addEventListener("click", () => guardar(true));
     pintarLista();
   }
+  const snap = () => { deshacer.push(clon(w)); if (deshacer.length > 30) deshacer.shift(); const b = wrap.querySelector("#bxvUn"); if (b) b.disabled = false; };
+  let catC = null; const catalogo = () => catC || (catC = bodegaCatalogoEscaneo());
+  const mostrar = (r, i) => !soloRev || !!(r.rev || r.del || r.estado === "pend" || r.upc !== r.orig.upc || r.qty !== r.orig.qty || !catalogo()[r.upc] || i === act);
+  const vecino = dir => { for (let j = act + dir; j >= 0 && j < w.length; j += dir) if (mostrar(w[j], j)) return j; return act; };
+  const contenedorScroll = () => { let el = wrap.parentElement; while (el && el !== document.body) { if (el.scrollHeight > el.clientHeight + 4 && /(auto|scroll)/.test(getComputedStyle(el).overflowY)) return el; el = el.parentElement; } return null; };
+  const guardarScroll = () => { const c = contenedorScroll(); scrollGuardado = { c, top: c ? c.scrollTop : window.scrollY }; };
+  const restaurarScroll = () => { const g = scrollGuardado; scrollGuardado = null; if (!g) return; const f = () => { if (g.c) g.c.scrollTop = g.top; else window.scrollTo(0, g.top); }; f(); requestAnimationFrame(() => { f(); setTimeout(f, 60); }); };
+  const sugerencias = r => {   // los 3 códigos del catálogo más parecidos a lo que leyó el escaneo (misma sección de la hoja)
+    const cat = bodegaCatalogoEscaneo(), raw = String((r.orig && r.orig.upc) || r.upc || "").replace(/\D/g, ""), sec = base.seccion, out = [];
+    if (raw.length < 8) return out;
+    Object.keys(cat).forEach(k => { if (k.length !== raw.length || (sec && sec !== "Otros" && bodegaSecCat(cat, k) !== sec)) return; let d = 0; for (let i = 0; i < k.length && d < 4; i++) if (k[i] !== raw[i]) d++; if (d <= 3) out.push([d, k]); });
+    return out.sort((a, b) => a[0] - b[0] || (a[1] < b[1] ? -1 : 1)).slice(0, 3).map(x => x[1]);
+  };
+  function recorteFila() {
+    const st = $("#bxvSt"), im = $("#bxvIn img"); if (!st) return;
+    if (!base.foto || !conY(act) || !im || !im.naturalWidth) { st.style.display = "none"; return; }
+    st.style.display = "";
+    const W = st.clientWidth || 320, H = W * im.naturalHeight / im.naturalWidth;
+    st.style.backgroundImage = `url(${base.foto})`; st.style.backgroundSize = `${W}px ${H}px`; st.style.backgroundPosition = `0px ${Math.round(29 - ypos(act) * H)}px`;
+  }
   function enfocarLinea(suave) {
+    recorteFila();
     const ln = $("#bxvLn"), inn = $("#bxvIn"), ph = $("#bxvPh"); if (!ln || !w.length) return;
     const f = ypos(act); ln.style.top = (f * 100) + "%";
     const alto = inn.offsetHeight, y = f * alto;
@@ -2387,7 +2494,8 @@ function buildBodegaEscaneo(ts) {
     $("#bxvU").textContent = r.upc || "—";
     $("#bxvM").innerHTML = nomDe(r, cat) + (tagsHtml(r) ? "" : "");
     $("#bxvQ").textContent = r.del ? "0" : r.qty;
-    $("#bxvPr").disabled = act <= 0; $("#bxvNx").disabled = act >= w.length - 1;
+    $("#bxvPr").disabled = vecino(-1) === act; $("#bxvNx").disabled = vecino(1) === act;
+    try { localStorage.setItem(PKEY, String(act)); } catch (_) {}
     wrap.querySelectorAll(".bxv-r").forEach(el => el.classList.toggle("on", +el.dataset.i === act));
   }
   function ir(i, desplazar) {
@@ -2407,15 +2515,17 @@ function buildBodegaEscaneo(ts) {
       ${dm ? `<span class="bxv-tag demo">${dm} en demo</span>` : ""}${ap ? `<span class="bxv-tag apa">${ap} apartado${ap === 1 ? "" : "s"}</span>` : ""}
       ${dm || ap ? `<span style="flex-basis:100%">Disponible para venta al publicar: <b style="color:var(--text)">${Math.max(0, piezas - dm - ap)}</b> de ${piezas}</span>` : ""}
       <span style="flex-basis:100%">${sucio() ? `Hay cambios sin guardar${cambios ? " · " + cambios + " distinto" + (cambios === 1 ? "" : "s") + " del original" : ""}.` : "Sin cambios. Los datos capturados no se modifican hasta que guardes."}</span>`;
+    { const fl = $("#bxvFl"), nd = w.filter(r => r.rev || r.del || r.estado === "pend" || r.upc !== r.orig.upc || r.qty !== r.orig.qty || !catalogo()[r.upc]).length;
+      if (fl) { fl.textContent = soloRev ? "Ver todos" : `Solo dudosos (${nd})`; fl.disabled = !soloRev && !nd; fl.style.background = soloRev ? "var(--accent)" : ""; fl.style.color = soloRev ? "#fff" : ""; } }
     $("#bxeGc").disabled = !sucio(); $("#bxeGt").textContent = sucio() ? "Guardar y marcar revisado" : "Marcar revisado";
     const log = (base.log || []).slice().reverse().map(l => `<div>${bodegaFechaHora(l.ts)} · ${bodegaEsc(l.quien || "")} · renglón ${l.n}: ${bodegaEsc(l.txt)}</div>`).join("");
     const lg = $("#bxvLog"); lg.style.display = log ? "" : "none"; lg.innerHTML = log ? `<summary>Modificaciones (${base.log.length})</summary>${log}` : "";
   }
   function pintarLista() {
-    const cat = bodegaCatalogoEscaneo(), L = $("#bxvList");
+    catC = null; const cat = catalogo(), L = $("#bxvList");
     L.innerHTML = w.map((r, i) => {
       const sin = bxEscSinId(r, cat), mod = r.upc !== r.orig.upc || r.qty !== r.orig.qty || r.del;
-      return `<div class="bxv-r ${i === act ? "on" : ""} ${mod ? "mod" : ""} ${r.del ? "del" : ""} ${sin ? "pend" : ""} ${r.estado === "ign" ? "ign" : ""}" data-i="${i}"><span class="n">${i + 1}</span><span class="u">${bodegaEsc(r.upc)}</span><span class="m">${nomDe(r, cat)}</span>
+      return `<div class="bxv-r ${i === act ? "on" : ""} ${mod ? "mod" : ""} ${r.del ? "del" : ""} ${sin ? "pend" : ""} ${r.estado === "ign" ? "ign" : ""} ${mostrar(r, i) ? "" : "oculta"}" data-i="${i}"><span class="n">${i + 1}</span><span class="u">${bodegaEsc(r.upc)}</span><span class="m">${nomDe(r, cat)}</span>
         <span class="q"><input type="number" inputmode="numeric" min="0" value="${r.qty}" ${r.del || r.estado === "ign" ? "disabled" : ""}></span>
         <span class="t">${tagsHtml(r)}</span>
         <span class="a">${r.estado === "ign" ? "" : `<button type="button" data-a="edit" title="Editar UPC">${BX_ICON.pen}</button><button type="button" data-a="del" title="${r.del ? "Restaurar" : "Quitar"}">${r.del ? BX_ICON.arrow : BX_ICON.trash}</button>`}</span></div>`;
@@ -2425,22 +2535,23 @@ function buildBodegaEscaneo(ts) {
       const inp = fila.querySelector("input");
       inp.addEventListener("focus", () => { const i = +fila.dataset.i; if (i !== act) { act = i; foco(); enfocarLinea(true); } });
       inp.addEventListener("change", () => {
-        const i = +fila.dataset.i, v = Math.max(0, Math.round(+inp.value || 0)); w[i].qty = v; inp.value = v;
+        const i = +fila.dataset.i, v = Math.max(0, Math.round(+inp.value || 0)); snap(); w[i].qty = v; inp.value = v;
         fila.classList.toggle("mod", w[i].upc !== w[i].orig.upc || w[i].qty !== w[i].orig.qty || !!w[i].del);
         resumen(); foco();
       });
       fila.querySelectorAll(".a button").forEach(b => b.addEventListener("click", () => {
         const i = +fila.dataset.i, r = w[i]; act = i;
-        if (b.dataset.a === "del") { if (!r.del && !confirm(`¿Quitar el renglón ${i + 1}? Sus piezas se restan de Existencias al guardar.`)) return; r.del = r.del ? 0 : 1; pintarLista(); return; }
-        if (editando === i) { editando = -1; pintarLista(); return; }
-        editando = i; pintarLista();
+        if (b.dataset.a === "del") { if (!r.del && !confirm(`¿Quitar el renglón ${i + 1}? Sus piezas se restan de Existencias al guardar.`)) return; snap(); r.del = r.del ? 0 : 1; pintarLista(); return; }
+        if (editando === i) { editando = -1; pintarLista(); restaurarScroll(); return; }
+        guardarScroll(); editando = i; pintarLista();
       }));
     });
     wrap.classList.toggle("bxv-editando", editando >= 0);
     if (editando >= 0 && w[editando]) {
       const fila = L.querySelector(`.bxv-r[data-i="${editando}"]`), r = w[editando]; if (fila) fila.classList.add("editando");
       if (fila) { const h = document.createElement("div"); h.className = "e"; fila.appendChild(h); setTimeout(() => { const tp = $("#bxvTop"); if (tp) scrollContenedor(fila.getBoundingClientRect().top - tp.getBoundingClientRect().bottom - 6); }, 60);
-        bxEscEditorInline(h, r.upc, nuevo => { r.upc = nuevo; if (r.estado === "pend") r.estado = ""; r.del = 0; editando = -1; pintarLista(); }, () => { editando = -1; pintarLista(); }); }
+        const idx = editando;
+        bxEscEditorInline(h, r.upc, nuevo => { snap(); r.upc = nuevo; if (r.estado === "pend") r.estado = ""; r.del = 0; editando = -1; act = idx; pintarLista(); restaurarScroll(); const sig = vecino(1); if (sig !== idx) setTimeout(() => ir(sig, true), 120); }, () => { editando = -1; pintarLista(); restaurarScroll(); }, sugerencias(r)); }
     }
     resumen(); foco(); enfocarLinea(false);
     // la línea sigue al renglón que va quedando arriba al deslizar la lista
@@ -2509,7 +2620,10 @@ function buildBodegaEscaneo(ts) {
   const cargar = async () => {
     const d = await bxEscGet(ts);
     if (!d) { wrap.innerHTML = `<div class="bx-vacio">No encontré ese escaneo.</div>`; return; }
-    base = d; w = clon(d.rows); armar(); cargarFoto();
+    base = d; w = clon(d.rows);
+    try { const p = parseInt(localStorage.getItem(PKEY), 10); if (p > 0 && p < w.length) act = p; } catch (_) {}   // sigue donde te quedaste
+    armar(); cargarFoto();
+    if (act > 0) setTimeout(() => ir(act, true), 250);
   };
   const alCambiar = async () => {
     if (!base) return; const d = await bxEscGet(ts); if (!d || (d.rev || 1) <= (base.rev || 1)) return;
