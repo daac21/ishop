@@ -62,8 +62,8 @@
     },
     "iPhone 12 PRO": {
       "128 GB": {
-        "ÓPTIMO": "$5,000",
-        "BATERÍA": "$3,051",
+        "ÓPTIMO": "$4,000",
+        "BATERÍA": "$2,051",
         "PANTALLA": "No Aplica",
         "B Y P": "No Aplica"
       },
@@ -74,28 +74,28 @@
         "B Y P": "No Aplica"
       },
       "512 GB": {
-        "ÓPTIMO": "$6,000",
-        "BATERÍA": "$4,051",
+        "ÓPTIMO": "$5,000",
+        "BATERÍA": "$3,051",
         "PANTALLA": "No aplica",
         "B Y P": "No Aplica"
       }
     },
     "iPhone 12 PRO MAX": {
       "128 GB": {
+        "ÓPTIMO": "$4,000",
+        "BATERÍA": "$2,051",
+        "PANTALLA": "No Aplica",
+        "B Y P": "No Aplica"
+      },
+      "256 GB": {
         "ÓPTIMO": "$5,000",
         "BATERÍA": "$3,051",
         "PANTALLA": "No Aplica",
         "B Y P": "No Aplica"
       },
-      "256 GB": {
+      "512 GB": {
         "ÓPTIMO": "$6,000",
         "BATERÍA": "$4,051",
-        "PANTALLA": "No Aplica",
-        "B Y P": "No Aplica"
-      },
-      "512 GB": {
-        "ÓPTIMO": "$7,000",
-        "BATERÍA": "$5,051",
         "PANTALLA": "No Aplica",
         "B Y P": "No Aplica"
       }
@@ -450,9 +450,9 @@
         "B Y P": "$2,902"
       },
       "1 TB": {
-        "ÓPTIMO": "$17,000",
-        "BATERÍA": "$14,401",
-        "PANTALLA": "$8,501",
+        "ÓPTIMO": "$16,000",
+        "BATERÍA": "$13,401",
+        "PANTALLA": "$7,501",
         "B Y P": "$5,902"
       }
     },
@@ -552,19 +552,19 @@
     },
     "iPhone Air": {
       "256 GB": {
-        "ÓPTIMO": "$14,000",
+        "ÓPTIMO": "$12,000",
         "BATERÍA": "No Aplica",
         "PANTALLA": "No Aplica",
         "B Y P": "No Aplica"
       },
       "512 GB": {
-        "ÓPTIMO": "$15,000",
+        "ÓPTIMO": "$14,000",
         "BATERÍA": "No Aplica",
         "PANTALLA": "No Aplica",
         "B Y P": "No Aplica"
       },
       "1 TB": {
-        "ÓPTIMO": "$17,000",
+        "ÓPTIMO": "$16,000",
         "BATERÍA": "No Aplica",
         "PANTALLA": "No Aplica",
         "B Y P": "No Aplica"
