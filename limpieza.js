@@ -313,7 +313,7 @@ function buildLimpieza() {
   const wrap = document.createElement("div"); wrap.className = "lim-wrap";
   wrap.innerHTML = `<div class="lim-hero"><span>🧹</span><div class="lim-ht"><h2>Rol de limpieza</h2><p id="limSub">Cargando…</p><div class="lim-prog"><i id="limProgI"></i></div></div></div><div id="limMesas"></div><div class="lim-bar"><button type="button" class="lim-pdf" id="limPdf">Generar PDF</button></div><div id="limPrev"></div><div id="limPlanos"></div><button type="button" class="lim-reg" id="limReg"><b>Registros</b><small>Meses anteriores guardados</small><i></i></button>`;
   let rol = null, firmas = {};
-  const plH = wrap.querySelector("#limPlanos"), pintaPl = propio => { plH.innerHTML = limPlanosHtml(propio); plH.querySelectorAll("[data-pl]").forEach(b => b.addEventListener("click", () => limVerPlano(+b.dataset.pl))); };
+  const plH = wrap.querySelector("#limPlanos"), pintaPl = propio => { plH.innerHTML = limPlanosHtml(propio); plH.querySelectorAll("[data-pl]").forEach(b => b.addEventListener("click", () => limVerPlano(b.dataset.pl))); };
   pintaPl(0);
   const refrescarPrev = limCuadroPrevia(wrap.querySelector("#limPrev"), () => rol, () => firmas);
   const pinta = () => {
