@@ -130,6 +130,7 @@
   .av-ban i{ width:9px; height:9px; border-right:2px solid #fff; border-bottom:2px solid #fff; transform:rotate(-45deg); opacity:.8; flex:none; }
   .mu-card{ display:flex; align-items:center; gap:11px; width:100%; box-sizing:border-box; margin:0 0 14px; padding:8px 12px; border-radius:14px; background:var(--surface,#fff); border:1px solid var(--border,#e5e5ea); }
   .mu-card i{ flex:none; min-width:52px; text-align:center; font-style:normal; font-weight:800; font-size:13px; padding:6px 8px; border-radius:9px; color:#fff; text-shadow:0 1px 1px rgba(0,0,0,.35); }
+  .mu-go{ cursor:pointer; } .mu-pl{ margin-left:auto; flex:none; font-style:normal; font-size:12px; font-weight:700; color:#0071e3; }
   .mu-card span{ display:flex; flex-direction:column; min-width:0; } .mu-card small{ font-size:12px; color:var(--text-secondary); } .mu-card b{ font-size:15px; font-weight:650; }
   #avOv{ position:fixed; inset:0; z-index:100001; display:flex; flex-direction:column; background:var(--bg,#f2f2f7); color:var(--text,#111); }
   #avOv .top{ display:flex; align-items:center; justify-content:space-between; padding:calc(env(safe-area-inset-top,0px) + 10px) 14px 10px; border-bottom:1px solid var(--border,#e5e5ea); } #avOv .top b{ font-size:17px; }
@@ -1093,7 +1094,9 @@
       const mes = limMesActual(), rol = await limRol(mes); if (!rol || !host.isConnected) return;
       const k = claveDe(nom), p = limPersonas(rol).find(x => claveDe(x.nombre) === k); if (!p) return;
       const mesNombre = limTitulo(mes).split(" ")[0];
-      host.innerHTML = `<div class="mu-card"><i style="background:${LIM_COL[p.mesa] || "#888"}">${esc(LIM_NOM[p.mesa] || p.mesa)}</i><span><small>Tu mueble de limpieza · ${esc(mesNombre)}</small><b>Mesa ${esc(LIM_NOM[p.mesa] || p.mesa)}${p.fija ? " · fija" : ""}</b></span></div>`;
+      const mu = (typeof LIM_MESA_MUEBLE !== "undefined" && LIM_MESA_MUEBLE[p.mesa]) || 0;
+      host.innerHTML = `<div class="mu-card${mu ? " mu-go" : ""}"><i style="background:${LIM_COL[p.mesa] || "#888"}">${esc(LIM_NOM[p.mesa] || p.mesa)}</i><span><small>Tu mueble de limpieza · ${esc(mesNombre)}</small><b>Mesa ${esc(LIM_NOM[p.mesa] || p.mesa)}${p.fija ? " · fija" : ""}</b></span>${mu ? `<em class="mu-pl">Ver planograma</em>` : ""}</div>`;
+      if (mu && typeof limVerPlano === "function") { const c = host.querySelector(".mu-go"); c.addEventListener("click", () => limVerPlano(mu)); }
     } catch (_) {}
   }
   window.ishopHomeTop = function () {

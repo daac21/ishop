@@ -279,12 +279,28 @@ function limCuadroPrevia(host, getRol, getFirmas) {
   img.addEventListener("click", () => { const rol = getRol(); if (rol) limVisor(rol, getFirmas()); });
   return () => { clearTimeout(tmr); tmr = setTimeout(pinta, 120); };
 }
+/* ---- Planogramas de limpieza por mueble (hoja completa, con zoom) ---- */
+const LIM_PLANOS = [9, 12, 13, 16];
+const LIM_MESA_MUEBLE = { "9": 9, "12": 12, "13": 13, "13y14": 13, "15y16": 16 };
+function limVerPlano(n) {
+  const ov = document.createElement("div"); ov.className = "lim-vis";
+  ov.innerHTML = `<button type="button" class="lim-x">✕</button><div class="lim-pltag">Mueble ${n}</div><div class="lim-vp"><img alt="Planograma mueble ${n}"></div>`;
+  document.body.appendChild(ov); const img = ov.querySelector("img"), z = limZoom(ov.querySelector(".lim-vp"), img);
+  img.addEventListener("load", z.reset); img.src = "planogramas/mueble-" + n + ".webp";
+  window.addEventListener("resize", z.reset);
+  ov.querySelector(".lim-x").addEventListener("click", () => { window.removeEventListener("resize", z.reset); ov.remove(); });
+}
+function limPlanosHtml(propio) {
+  return `<h3 class="lim-h3">Planograma de limpieza</h3><div class="lim-pl">` + LIM_PLANOS.map(n => `<button type="button" class="lim-pb${n === propio ? " mio" : ""}" data-pl="${n}"><img src="planogramas/mueble-${n}.webp" alt="" loading="lazy"><b>Mueble ${n}</b>${n === propio ? "<em>Tu mueble</em>" : "<small>Toca para ver</small>"}</button>`).join("") + `</div>`;
+}
 function buildLimpieza() {
   limCss();
   const mes = limMesActual();
   const wrap = document.createElement("div"); wrap.className = "lim-wrap";
-  wrap.innerHTML = `<div class="lim-hero"><span>🧹</span><div><h2>Rol de limpieza</h2><p id="limSub">Cargando…</p></div></div><div id="limMesas"></div><div class="lim-bar"><button type="button" class="lim-pdf" id="limPdf">Generar PDF</button></div><div id="limPrev"></div><button type="button" class="lim-reg" id="limReg"><b>Registros</b><small>Meses anteriores guardados</small><i></i></button>`;
+  wrap.innerHTML = `<div class="lim-hero"><span>🧹</span><div><h2>Rol de limpieza</h2><p id="limSub">Cargando…</p></div></div><div id="limMesas"></div><div class="lim-bar"><button type="button" class="lim-pdf" id="limPdf">Generar PDF</button></div><div id="limPrev"></div><div id="limPlanos"></div><button type="button" class="lim-reg" id="limReg"><b>Registros</b><small>Meses anteriores guardados</small><i></i></button>`;
   let rol = null, firmas = {};
+  const plH = wrap.querySelector("#limPlanos"), pintaPl = propio => { plH.innerHTML = limPlanosHtml(propio); plH.querySelectorAll("[data-pl]").forEach(b => b.addEventListener("click", () => limVerPlano(+b.dataset.pl))); };
+  pintaPl(0);
   const refrescarPrev = limCuadroPrevia(wrap.querySelector("#limPrev"), () => rol, () => firmas);
   const pinta = () => {
     if (!rol) return;
@@ -296,7 +312,7 @@ function buildLimpieza() {
     refrescarPrev();
   };
   try { const c = JSON.parse(localStorage.getItem("ishop_lim_fc_" + mes)); if (c && typeof c === "object") firmas = c; } catch (_) {}   // muestra al instante las firmas guardadas mientras llegan las nuevas
-  limRol(mes).then(r => { rol = r; if (!r) wrap.querySelector("#limSub").textContent = "Todavía no hay rol para este mes."; pinta(); });
+  limRol(mes).then(r => { rol = r; try { const nm = (typeof ishopAjustes === "function" ? ishopAjustes().nombre : "") || ""; const pp = r && limPersonas(r).find(x => limNorm(x.nombre) === limNorm(nm)); if (pp && LIM_MESA_MUEBLE[pp.mesa]) pintaPl(LIM_MESA_MUEBLE[pp.mesa]); } catch (_) {} if (!r) wrap.querySelector("#limSub").textContent = "Todavía no hay rol para este mes."; pinta(); });
   const stop = limEscuchar(mes, f => { firmas = f; try { localStorage.setItem("ishop_lim_fc_" + mes, JSON.stringify(f)); } catch (_) {} pinta(); });
   const obs = new MutationObserver(() => { if (!wrap.isConnected) { stop(); obs.disconnect(); } }); obs.observe(document.body, { childList: true, subtree: true });
   wrap.querySelector("#limPdf").addEventListener("click", async () => { if (!rol) return; const b = wrap.querySelector("#limPdf"); b.disabled = true; b.textContent = "Generando…"; try { await limPdf(rol, mes, firmas); } catch (e) { alert("No se pudo generar el PDF."); } b.disabled = false; pinta(); });
@@ -442,6 +458,8 @@ function limCss() {
   .lim-reg{ display:flex; align-items:center; width:100%; text-align:left; gap:2px; margin-top:12px; padding:14px 16px; border:0; border-radius:16px; background:var(--surface,#fff); color:var(--text); font:inherit; box-shadow:0 1px 0 rgba(0,0,0,.08); flex-wrap:wrap; position:relative; }
   .lim-reg b{ flex-basis:100%; font-size:17px; } .lim-reg small{ color:var(--text-secondary); font-size:13px; } .lim-reg i{ position:absolute; right:16px; top:50%; width:8px; height:8px; border-right:2px solid currentColor; border-bottom:2px solid currentColor; transform:translateY(-50%) rotate(-45deg); opacity:.5; }
   .lim-del{ width:100%; margin-top:16px; padding:13px; border:0; border-radius:14px; background:rgba(255,69,58,.14); color:#e5392e; font:inherit; font-weight:800; font-size:15px; }
+  .lim-pl{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:6px 0 14px; } .lim-pb{ display:flex; flex-direction:column; gap:3px; padding:8px; border-radius:14px; background:var(--surface,#fff); border:1px solid var(--border,#e5e5ea); text-align:left; font:inherit; color:inherit; cursor:pointer; } .lim-pb img{ width:100%; aspect-ratio:1.414; object-fit:cover; object-position:top; border-radius:8px; background:#f2f2f7; } .lim-pb b{ font-size:15px; } .lim-pb small,.lim-pb em{ font-size:12px; font-style:normal; color:var(--text-secondary,#6e6e73); } .lim-pb.mio{ border:2px solid #0071e3; } .lim-pb.mio em{ color:#0071e3; font-weight:700; }
+  .lim-pltag{ position:absolute; top:calc(env(safe-area-inset-top,0px) + 12px); left:14px; z-index:2; color:#fff; font-weight:700; font-size:16px; background:rgba(255,255,255,.18); padding:6px 12px; border-radius:10px; }
   .lim-vis{ position:fixed; inset:0; z-index:99998; background:rgba(0,0,0,.92); display:flex; flex-direction:column; } .lim-vp{ flex:1; position:relative; overflow:hidden; touch-action:none; } .lim-vp img{ width:100%; display:block; background:#fff; max-width:none; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
   .lim-x{ position:absolute; top:calc(env(safe-area-inset-top,0px) + 10px); right:12px; z-index:2; width:40px; height:40px; border:0; border-radius:50%; background:rgba(255,255,255,.2); color:#fff; font-size:20px; }
   .ase-hero{ margin:8px 2px 18px; } .ase-hero small{ font-size:12px; font-weight:800; letter-spacing:.22em; color:#8e5bd0; } .ase-hero h2{ margin:2px 0 4px; font-size:40px; font-weight:850; letter-spacing:-.035em; background:linear-gradient(120deg,#0a84ff,#12b5c9 55%,#2fcf8a); -webkit-background-clip:text; background-clip:text; color:transparent; } .ase-hero p{ margin:0; color:var(--text-secondary); font-size:15px; }
