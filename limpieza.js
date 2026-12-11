@@ -294,6 +294,7 @@ const LIM_PLANOS = [
 /* mesa del rol -> archivo de planograma (planogramas/mueble-<clave>.webp). Los muebles que van juntos comparten archivo. */
 const LIM_MESA_MUEBLE = { "1": "1", "2": "2", "3y4": "3y4", "5y6": "5y6", "7y8": "8", "9": "9", "12": "12", "13": "13", "13y14": "13", "15y16": "16" };
 function limVerPlano(k) {
+  limCss();   // desde Inicio aún no se habían cargado los estilos del visor
   const pl = LIM_PLANOS.find(p => p.k === String(k)), tit = pl ? pl.t : "Mueble " + k;
   const ov = document.createElement("div"); ov.className = "lim-vis";
   ov.innerHTML = `<button type=\"button\" class=\"lim-x\">✕</button><div class=\"lim-pltag\">${tit}</div><div class=\"lim-vp\"><img alt=\"Planograma ${tit}\"></div>`;
