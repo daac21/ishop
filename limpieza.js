@@ -249,7 +249,7 @@ function limZoom(vp, img) {
     if (!P.has(e.pointerId)) return;
     const p = rel(e); P.set(e.pointerId, p);
     if (P.size >= 2) { const t = dos(), ns = Math.min(6, Math.max(1, s0 * t.d / d0)), k = ns / s0; x = t.c.x - (c0.x - x0) * k; y = t.c.y - (c0.y - y0) * k; s = ns; mov = true; apply(); }
-    else if (s > 1) { if (Math.abs(p.x - ult.x) + Math.abs(p.y - ult.y) > 2) mov = true; x += p.x - ult.x; y += p.y - ult.y; apply(); }
+    else if (s > 1 || img.clientHeight > vp.clientHeight + 2) { if (Math.abs(p.x - ult.x) + Math.abs(p.y - ult.y) > 2) mov = true; x += p.x - ult.x; y += p.y - ult.y; apply(); }
     else if (Math.abs(p.x - ult.x) + Math.abs(p.y - ult.y) > 6) mov = true;
     ult = p;
   });
@@ -280,24 +280,37 @@ function limCuadroPrevia(host, getRol, getFirmas) {
   return () => { clearTimeout(tmr); tmr = setTimeout(pinta, 120); };
 }
 /* ---- Planogramas de limpieza por mueble (hoja completa, con zoom) ---- */
-const LIM_PLANOS = [9, 12, 13, 16];
-const LIM_MESA_MUEBLE = { "9": 9, "12": 12, "13": 13, "13y14": 13, "15y16": 16 };
-function limVerPlano(n) {
+const LIM_PLANOS = [
+  { k: "1", m: "1", t: "Mueble 1", sub: "iPhone" },
+  { k: "2", m: "2", t: "Mueble 2", sub: "iPad + AirPods Max" },
+  { k: "3y4", m: "3y4", t: "Muebles 3 y 4", sub: "Flex Bar + Watch", hojas: 2 },
+  { k: "5y6", m: "5y6", t: "Muebles 5 y 6", sub: "Laptops + Desktops", hojas: 2 },
+  { k: "8", m: "7y8", t: "Muebles 7 y 8", sub: "Spotlight" },
+  { k: "9", m: "9", t: "Mueble 9" },
+  { k: "12", m: "12", t: "Mueble 12" },
+  { k: "13", m: "13", t: "Mueble 13" },
+  { k: "16", m: "15y16", t: "Muebles 15 y 16" }
+];
+/* mesa del rol -> archivo de planograma (planogramas/mueble-<clave>.webp). Los muebles que van juntos comparten archivo. */
+const LIM_MESA_MUEBLE = { "1": "1", "2": "2", "3y4": "3y4", "5y6": "5y6", "7y8": "8", "9": "9", "12": "12", "13": "13", "13y14": "13", "15y16": "16" };
+function limVerPlano(k) {
+  const pl = LIM_PLANOS.find(p => p.k === String(k)), tit = pl ? pl.t : "Mueble " + k;
   const ov = document.createElement("div"); ov.className = "lim-vis";
-  ov.innerHTML = `<button type="button" class="lim-x">✕</button><div class="lim-pltag">Mueble ${n}</div><div class="lim-vp"><img alt="Planograma mueble ${n}"></div>`;
+  ov.innerHTML = `<button type=\"button\" class=\"lim-x\">✕</button><div class=\"lim-pltag\">${tit}</div><div class=\"lim-vp\"><img alt=\"Planograma ${tit}\"></div>`;
   document.body.appendChild(ov); const img = ov.querySelector("img"), z = limZoom(ov.querySelector(".lim-vp"), img);
-  img.addEventListener("load", z.reset); img.src = "planogramas/mueble-" + n + ".webp";
+  img.addEventListener("load", z.reset); img.src = "planogramas/mueble-" + k + ".webp";
   window.addEventListener("resize", z.reset);
   ov.querySelector(".lim-x").addEventListener("click", () => { window.removeEventListener("resize", z.reset); ov.remove(); });
 }
 function limPlanosHtml(propio) {
-  return `<h3 class="lim-h3">Planograma de limpieza</h3><div class="lim-pl">` + LIM_PLANOS.map(n => `<button type="button" class="lim-pb${n === propio ? " mio" : ""}" data-pl="${n}"><img src="planogramas/mueble-${n}.webp" alt="" loading="lazy"><b>Mueble ${n}</b>${n === propio ? "<em>Tu mueble</em>" : "<small>Toca para ver</small>"}</button>`).join("") + `</div>`;
+  const lista = LIM_PLANOS.slice().sort((a, b) => (b.k === propio) - (a.k === propio));
+  return `<div class="lim-sec-h"><h3 class="lim-h3">Planogramas de limpieza</h3><span>${lista.length} muebles</span></div><div class="lim-pl">` + lista.map(p => { const mio = p.k === propio, col = LIM_COL[p.m] || "#888"; return `<button type="button" class="lim-pb${mio ? " mio" : ""}" data-pl="${p.k}" style="--c:${col}"><div class="lim-th"><img src="planogramas/mueble-${p.k}.webp" alt="" loading="lazy"><span class="lim-chip">${LIM_NOM[p.m]}</span>${p.hojas > 1 ? `<span class="lim-hj">${p.hojas} hojas</span>` : ""}</div><div class="lim-pt"><b>${p.t}</b>${mio ? "<em>⭐ Tu mueble</em>" : `<small>${p.sub || "Toca para ver"}</small>`}</div></button>`; }).join("") + `</div>`;
 }
 function buildLimpieza() {
   limCss();
   const mes = limMesActual();
   const wrap = document.createElement("div"); wrap.className = "lim-wrap";
-  wrap.innerHTML = `<div class="lim-hero"><span>🧹</span><div><h2>Rol de limpieza</h2><p id="limSub">Cargando…</p></div></div><div id="limMesas"></div><div class="lim-bar"><button type="button" class="lim-pdf" id="limPdf">Generar PDF</button></div><div id="limPrev"></div><div id="limPlanos"></div><button type="button" class="lim-reg" id="limReg"><b>Registros</b><small>Meses anteriores guardados</small><i></i></button>`;
+  wrap.innerHTML = `<div class="lim-hero"><span>🧹</span><div class="lim-ht"><h2>Rol de limpieza</h2><p id="limSub">Cargando…</p><div class="lim-prog"><i id="limProgI"></i></div></div></div><div id="limMesas"></div><div class="lim-bar"><button type="button" class="lim-pdf" id="limPdf">Generar PDF</button></div><div id="limPrev"></div><div id="limPlanos"></div><button type="button" class="lim-reg" id="limReg"><b>Registros</b><small>Meses anteriores guardados</small><i></i></button>`;
   let rol = null, firmas = {};
   const plH = wrap.querySelector("#limPlanos"), pintaPl = propio => { plH.innerHTML = limPlanosHtml(propio); plH.querySelectorAll("[data-pl]").forEach(b => b.addEventListener("click", () => limVerPlano(+b.dataset.pl))); };
   pintaPl(0);
@@ -307,7 +320,8 @@ function buildLimpieza() {
     const req = limPersonas(rol).filter(p => !p.fija), ok = req.filter(p => firmas[p.nombre] && firmas[p.nombre].img), falta = req.length - ok.length;
     wrap.querySelector("#limSub").textContent = `${rol.titulo || limTitulo(mes)} · firmaron ${ok.length} de ${req.length}` + (falta ? ` · faltan ${falta}` : " · completo ✓");
     const pend = rol.mesas.filter(m => m.mesa !== LIM_FIJA).map(m => ({ mesa: m.mesa, asesores: m.asesores.filter(a => !(firmas[a] && firmas[a].img)) })).filter(m => m.asesores.length).sort((a, b) => LIM_ORDEN.indexOf(a.mesa) - LIM_ORDEN.indexOf(b.mesa));
-    wrap.querySelector("#limMesas").innerHTML = pend.length ? `<h3 class="lim-h3">Faltan por firmar</h3>` + pend.map(m => `<div class="lim-fila fix"><i style="background:${LIM_COL[m.mesa]}">${LIM_NOM[m.mesa]}</i><span>${m.asesores.map(a => `<b>${limEsc(a)}</b>`).join(", ")}</span><em class="no">Pendiente</em></div>`).join("") : "";
+    wrap.querySelector("#limMesas").innerHTML = pend.length ? `<div class="lim-sec-h"><h3 class="lim-h3">Faltan por firmar</h3><span>${pend.length}</span></div>` + pend.map(m => `<div class="lim-fila fix"><i style="background:${LIM_COL[m.mesa]}">${LIM_NOM[m.mesa]}</i><span>${m.asesores.map(a => `<b>${limEsc(a)}</b>`).join(", ")}</span><em class="no">Pendiente</em></div>`).join("") : "";
+    { const pi = wrap.querySelector("#limProgI"); if (pi) pi.style.width = (req.length ? Math.round(ok.length * 100 / req.length) : 0) + "%"; wrap.querySelector(".lim-hero").classList.toggle("done", !falta); }
     wrap.querySelector("#limPdf").textContent = falta ? `Generar PDF (faltan ${falta} firma${falta === 1 ? "" : "s"})` : "Generar PDF";
     refrescarPrev();
   };
@@ -458,7 +472,21 @@ function limCss() {
   .lim-reg{ display:flex; align-items:center; width:100%; text-align:left; gap:2px; margin-top:12px; padding:14px 16px; border:0; border-radius:16px; background:var(--surface,#fff); color:var(--text); font:inherit; box-shadow:0 1px 0 rgba(0,0,0,.08); flex-wrap:wrap; position:relative; }
   .lim-reg b{ flex-basis:100%; font-size:17px; } .lim-reg small{ color:var(--text-secondary); font-size:13px; } .lim-reg i{ position:absolute; right:16px; top:50%; width:8px; height:8px; border-right:2px solid currentColor; border-bottom:2px solid currentColor; transform:translateY(-50%) rotate(-45deg); opacity:.5; }
   .lim-del{ width:100%; margin-top:16px; padding:13px; border:0; border-radius:14px; background:rgba(255,69,58,.14); color:#e5392e; font:inherit; font-weight:800; font-size:15px; }
-  .lim-pl{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:6px 0 14px; } .lim-pb{ display:flex; flex-direction:column; gap:3px; padding:8px; border-radius:14px; background:var(--surface,#fff); border:1px solid var(--border,#e5e5ea); text-align:left; font:inherit; color:inherit; cursor:pointer; } .lim-pb img{ width:100%; aspect-ratio:1.414; object-fit:cover; object-position:top; border-radius:8px; background:#f2f2f7; } .lim-pb b{ font-size:15px; } .lim-pb small,.lim-pb em{ font-size:12px; font-style:normal; color:var(--text-secondary,#6e6e73); } .lim-pb.mio{ border:2px solid #0071e3; } .lim-pb.mio em{ color:#0071e3; font-weight:700; }
+  .lim-wrap{ padding-bottom:calc(env(safe-area-inset-bottom,0px) + 28px); }
+  .lim-hero{ position:relative; overflow:hidden; } .lim-hero::after{ content:\"\"; position:absolute; right:-40px; top:-50px; width:170px; height:170px; border-radius:50%; background:radial-gradient(circle,rgba(255,255,255,.22),transparent 68%); pointer-events:none; }
+  .lim-hero.done{ background:linear-gradient(125deg,#0d6b4a,#14a06b 60%,#0b5a40); box-shadow:0 12px 26px rgba(20,160,107,.32), inset 0 1px 0 rgba(255,255,255,.2); }
+  .lim-ht{ flex:1; min-width:0; } .lim-prog{ height:7px; margin-top:11px; border-radius:99px; background:rgba(255,255,255,.22); overflow:hidden; } .lim-prog i{ display:block; height:100%; width:0; border-radius:99px; background:#fff; transition:width .6s cubic-bezier(.2,.8,.2,1); }
+  .lim-pdf{ display:flex; align-items:center; justify-content:center; gap:8px; background:linear-gradient(135deg,#f5a30a,#e08a00); box-shadow:0 10px 22px rgba(230,150,0,.32), inset 0 1px 0 rgba(255,255,255,.35); letter-spacing:-.01em; } .lim-pdf::before{ content:\"📄\"; } .lim-pdf:active{ transform:scale(.98); }
+  .lim-prev img{ border-radius:18px; box-shadow:0 10px 26px rgba(0,0,0,.18); }
+  .lim-sec-h{ display:flex; align-items:center; justify-content:space-between; margin:22px 4px 8px; } .lim-sec-h .lim-h3{ margin:0; } .lim-sec-h span{ font-size:12px; font-weight:800; padding:3px 10px; border-radius:99px; background:rgba(120,120,128,.18); color:var(--text-secondary,#6e6e73); }
+  .lim-pl{ display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:0 0 16px; }
+  .lim-pb{ display:flex; flex-direction:column; padding:0; overflow:hidden; border-radius:18px; background:var(--surface,#fff); border:1px solid var(--border,#e5e5ea); text-align:left; font:inherit; color:inherit; cursor:pointer; box-shadow:0 6px 16px rgba(0,0,0,.08); transition:transform .15s; } .lim-pb:active{ transform:scale(.97); }
+  .lim-th{ position:relative; border-bottom:4px solid var(--c,#888); background:#f2f2f7; } .lim-th img{ display:block; width:100%; aspect-ratio:1.414; object-fit:cover; object-position:top; }
+  .lim-chip{ position:absolute; left:8px; top:8px; padding:4px 10px; border-radius:99px; background:var(--c,#888); color:#fff; font-weight:800; font-size:13px; text-shadow:0 1px 1px rgba(0,0,0,.35); box-shadow:0 2px 6px rgba(0,0,0,.25); }
+  .lim-hj{ position:absolute; right:8px; bottom:8px; padding:3px 8px; border-radius:99px; background:rgba(0,0,0,.62); color:#fff; font-size:11px; font-weight:700; }
+  .lim-pt{ display:flex; flex-direction:column; gap:2px; padding:10px 12px 12px; } .lim-pt b{ font-size:15px; letter-spacing:-.01em; } .lim-pt small,.lim-pt em{ font-size:12.5px; font-style:normal; color:var(--text-secondary,#6e6e73); }
+  .lim-pb.mio{ grid-column:1/-1; border:2px solid var(--c,#0071e3); box-shadow:0 12px 28px rgba(0,0,0,.16); } .lim-pb.mio .lim-th img{ aspect-ratio:2.2; } .lim-pb.mio .lim-pt b{ font-size:18px; } .lim-pb.mio .lim-pt em{ color:var(--c,#0071e3); font-weight:800; font-size:14px; }
+  .lim-reg{ border-radius:18px; box-shadow:0 6px 16px rgba(0,0,0,.08); border:1px solid var(--border,#e5e5ea); }
   .lim-pltag{ position:absolute; top:calc(env(safe-area-inset-top,0px) + 12px); left:14px; z-index:2; color:#fff; font-weight:700; font-size:16px; background:rgba(255,255,255,.18); padding:6px 12px; border-radius:10px; }
   .lim-vis{ position:fixed; inset:0; z-index:99998; background:rgba(0,0,0,.92); display:flex; flex-direction:column; } .lim-vp{ flex:1; position:relative; overflow:hidden; touch-action:none; } .lim-vp img{ width:100%; display:block; background:#fff; max-width:none; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
   .lim-x{ position:absolute; top:calc(env(safe-area-inset-top,0px) + 10px); right:12px; z-index:2; width:40px; height:40px; border:0; border-radius:50%; background:rgba(255,255,255,.2); color:#fff; font-size:20px; }

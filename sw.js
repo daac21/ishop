@@ -3,7 +3,7 @@
    - Con Internet siempre trae lo más nuevo; sin Internet usa lo último guardado.
    - Lo que se hace sin conexión queda en el teléfono y se envía solo al volver el Internet (lo maneja Firebase en sync.js).
    Para forzar que todos bajen una versión nueva de este archivo, cambia VERSION. */
-const VERSION = "ishop-sw-2";
+const VERSION = "ishop-sw-3";
 const CORE = [
  "./",
  "index.html",
@@ -23,7 +23,7 @@ const CORE = [
  "lectorpantalla.js?v=1",
  "bodega.js?v=26",
  "existencias.js?v=25",
- "limpieza.js?v=13",
+ "limpieza.js?v=14",
  "avisos.js?v=12",
  "especialistas.js?v=3",
  "record.js?v=7",
@@ -48,6 +48,11 @@ const CORE = [
  "datos/switchup_modelos.json",
  "datos/tradein.json",
  "datos/tradein_categorias.json",
+ "planogramas/mueble-1.webp",
+ "planogramas/mueble-2.webp",
+ "planogramas/mueble-3y4.webp",
+ "planogramas/mueble-5y6.webp",
+ "planogramas/mueble-8.webp",
  "planogramas/mueble-9.webp",
  "planogramas/mueble-12.webp",
  "planogramas/mueble-13.webp",
