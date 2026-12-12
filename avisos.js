@@ -322,7 +322,7 @@
     c.addEventListener("change", () => cfgSet({ [clave]: c.checked }));
     return wrap;
   }
-  window.buildAdminTemas = () => paginaSwitch("Temas", ["Navideño", "Nieve y foquitos en pantalla"], "nav", "Solo se ve en diciembre de 2026; el 1 de enero se quita solo aunque esté activado.");
+  window.buildAdminTemas = () => paginaSwitch("Temas", ["Posada navideña 🪅", "Tacos, foquitos, nieve y una piñata que no se deja"], "nav", "Solo se ve en diciembre de 2026 y se quita sola el 1 de enero. Si te sale piñata sin dulces, no es culpa de la app.");
   window.buildAdminAudio = () => paginaSwitch("Audio", ["Sonido navideño", "Suena una vez al abrir la app"], "aud", "Si lo apagas, no suena en ningún teléfono.");
 
   /* ------------------------------ Registro liviano ------------------------------
