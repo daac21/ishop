@@ -5,11 +5,12 @@
   "use strict";
   const POSADA = { y: 2026, m: 11, d: 13 };   // domingo 13 de diciembre de 2026
 
-  const activo = () => {
-    const n = new Date();
-    if (n.getFullYear() !== POSADA.y || n.getMonth() !== POSADA.m) return false;
-    try { return (JSON.parse(localStorage.getItem("ishop_cfg") || "{}").nav) !== false; } catch (_) { return true; }
-  };
+  const leeCfg = () => { try { return JSON.parse(localStorage.getItem("ishop_cfg") || "{}"); } catch (_) { return {}; } };
+  const enDic = () => { const n = new Date(); return n.getFullYear() === POSADA.y && n.getMonth() === POSADA.m; };
+  const posadaOn = () => enDic() && leeCfg().nav !== false;      // colores, íconos de comida y cinta con piñata
+  const lucesOn = () => enDic() && leeCfg().luces !== false;     // guirnalda de foquitos
+  const nieveOn = () => enDic() && leeCfg().nieve !== false;     // nieve
+  const ledOn = () => leeCfg().letrero !== false;                // letrero luminoso (sin fecha: lo apagas tú)
 
   /* ---------- Íconos de comida (línea) ---------- */
   const s = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -69,6 +70,13 @@ html.posada .home-tile-icon svg{ filter:drop-shadow(0 1px 1px rgba(0,0,0,.25)); 
 html:not([data-mode="dark"]) #posNieve i{ background:#c9a24a; opacity:.45; }
 @keyframes posFall{ to{ transform:translateY(105vh) rotate(180deg); } }
 @media (prefers-reduced-motion:reduce){ #posNieve{ display:none; } #posLuces circle{ animation:none; } }
+.led{ position:relative; margin:0 0 12px; padding:9px 0; border-radius:16px; background:#0b0b0d; border:2px solid #2a2a2e; box-shadow:inset 0 0 14px rgba(0,0,0,.9), 0 6px 16px rgba(0,0,0,.28); overflow:hidden; }
+.led::before,.led::after{ content:""; position:absolute; left:10px; right:10px; height:3px; background:radial-gradient(circle,#ff5a3c 0 1.2px,transparent 1.8px) 0 0/10px 3px; opacity:.7; }
+.led::before{ top:2px; } .led::after{ bottom:2px; }
+.led-t{ display:flex; width:max-content; animation:ledGo var(--dur,14s) linear infinite; filter:drop-shadow(0 0 4px rgba(255,160,0,.75)); }
+.led-t span{ flex:none; padding-right:56px; font:800 25px/30px ui-monospace,Menlo,Consolas,monospace; letter-spacing:.08em; white-space:nowrap; text-transform:uppercase; color:transparent; background:radial-gradient(circle,#ffb21a 0 1.25px,#7a4a00 1.5px,transparent 2px) 0 0/3.4px 3.4px; -webkit-background-clip:text; background-clip:text; }
+@keyframes ledGo{ to{ transform:translateX(-50%); } }
+@media (prefers-reduced-motion:reduce){ .led-t{ animation-duration:calc(var(--dur,14s) * 3); } }
 .pos-banner{ display:flex; align-items:center; gap:12px; width:100%; margin:0 0 12px; padding:13px 16px; border:1px solid rgba(255,225,150,.45); border-radius:20px; color:#fbeed0; font:inherit; text-align:left; background:linear-gradient(135deg,#7d1626,#a32a3a); box-shadow:0 8px 18px rgba(110,17,32,.25); }
 .pos-banner b{ display:block; font-size:16px; letter-spacing:-.01em; } .pos-banner small{ opacity:.85; font-size:13px; }
 .pos-banner .pp{ font-size:30px; line-height:1; animation:posSw 2.6s ease-in-out infinite; transform-origin:50% 0; }
@@ -107,24 +115,27 @@ html:not([data-mode="dark"]) #posNieve i{ background:#c9a24a; opacity:.45; }
   }
 
   /* ---------- Decoración y banner ---------- */
-  function decora(on) {
-    document.documentElement.classList.toggle("posada", on);
+  const quita = id => { const e = document.getElementById(id); if (e) e.remove(); };
+  function estilo(on) {
     let st = document.getElementById("posStyle");
-    if (!on) { ["posStyle", "posLuces", "posNieve"].forEach(i => { const e = document.getElementById(i); if (e) e.remove(); }); document.querySelectorAll(".pos-banner").forEach(e => e.remove()); return; }
+    if (!on) { if (st) st.remove(); return; }
     if (!st) { st = document.createElement("style"); st.id = "posStyle"; st.textContent = CSS; document.head.appendChild(st); }
-    if (!document.getElementById("posLuces")) {
-      const cols = ["#b83a4b", "#2f7a53", "#c9a24a", "#b83a4b"]; let c = "";
-      for (let i = 0; i < 12; i++) c += `<circle cx="${15 + i * 30}" cy="17" r="3.6" fill="${cols[i % 4]}"/>`;
-      const l = document.createElement("div"); l.id = "posLuces";
-      l.innerHTML = `<svg viewBox="0 0 360 26" preserveAspectRatio="none"><path d="M0 6 Q45 24 90 6 T180 6 T270 6 T360 6" stroke="#c9a24a" fill="none" stroke-width="1.2"/>${c}</svg>`;
-      document.body.appendChild(l);
-    }
-    if (!document.getElementById("posNieve")) {
-      const sn = document.createElement("div"); sn.id = "posNieve";
-      for (let i = 0; i < 14; i++) { const f = document.createElement("i"); const z = 3 + Math.random() * 4; f.style.cssText = `left:${Math.random() * 100}%;width:${z}px;height:${z}px;animation-duration:${9 + Math.random() * 9}s;animation-delay:${-Math.random() * 14}s`; sn.appendChild(f); }
-      document.body.appendChild(sn);
-    }
-    const sc = document.getElementById("screens"); if (sc) { pintaIconos(sc); banner(sc); }
+  }
+  function luces(on) {
+    if (!on) return quita("posLuces");
+    if (document.getElementById("posLuces")) return;
+    const cols = ["#b83a4b", "#2f7a53", "#c9a24a", "#b83a4b"]; let c = "";
+    for (let i = 0; i < 12; i++) c += `<circle cx="${15 + i * 30}" cy="17" r="3.6" fill="${cols[i % 4]}"/>`;
+    const l = document.createElement("div"); l.id = "posLuces";
+    l.innerHTML = `<svg viewBox="0 0 360 26" preserveAspectRatio="none"><path d="M0 6 Q45 24 90 6 T180 6 T270 6 T360 6" stroke="#c9a24a" fill="none" stroke-width="1.2"/>${c}</svg>`;
+    document.body.appendChild(l);
+  }
+  function nieve(on) {
+    if (!on) return quita("posNieve");
+    if (document.getElementById("posNieve")) return;
+    const sn = document.createElement("div"); sn.id = "posNieve";
+    for (let i = 0; i < 14; i++) { const f = document.createElement("i"); const z = 3 + Math.random() * 4; f.style.cssText = `left:${Math.random() * 100}%;width:${z}px;height:${z}px;animation-duration:${9 + Math.random() * 9}s;animation-delay:${-Math.random() * 14}s`; sn.appendChild(f); }
+    document.body.appendChild(sn);
   }
   function textoBanner() {
     const n = new Date(), hoy = new Date(n.getFullYear(), n.getMonth(), n.getDate()), pos = new Date(POSADA.y, POSADA.m, POSADA.d), dif = Math.round((pos - hoy) / 864e5);
@@ -133,8 +144,10 @@ html:not([data-mode="dark"]) #posNieve i{ background:#c9a24a; opacity:.45; }
     if (dif === 0) return ["¡Hoy es la posada! 🎉", "Toca la piñata y a festejar"];
     return null;
   }
-  function banner(raiz) {
-    const w = raiz.querySelector(".home-wrap"); if (!w || w.querySelector(".pos-banner")) return;
+  function banner(w, on) {
+    const ya = w.querySelector(".pos-banner");
+    if (!on) { if (ya) ya.remove(); return; }
+    if (ya) return;
     const t = textoBanner(); if (!t) return;
     const b = document.createElement("button"); b.type = "button"; b.className = "pos-banner";
     b.innerHTML = `<span class="pp">🪅</span><span><b></b><small></small></span>`;
@@ -142,15 +155,36 @@ html:not([data-mode="dark"]) #posNieve i{ background:#c9a24a; opacity:.45; }
     b.addEventListener("click", piñata);
     w.insertBefore(b, w.firstChild);
   }
+  function letrero(w, on) {
+    const ya = w.querySelector(".led");
+    if (!on) { if (ya) ya.remove(); return; }
+    const c = leeCfg(), txt = String(c.letreroTxt || "¿PARA CUÁNDO EL AGUINALDO?").slice(0, 80), vel = c.letreroVel === "lento" ? 1.6 : c.letreroVel === "rapido" ? 0.6 : 1;
+    const clave = txt + "|" + vel;
+    if (ya && ya.dataset.k === clave) return;
+    if (ya) ya.remove();
+    const d = document.createElement("div"); d.className = "led"; d.dataset.k = clave; d.setAttribute("role", "marquee"); d.setAttribute("aria-label", txt);
+    const t = document.createElement("div"); t.className = "led-t";
+    const reps = Math.max(2, Math.ceil(700 / (txt.length * 20 + 56)) * 2);   // par, para que el corte en -50% sea continuo
+    for (let i = 0; i < reps; i++) { const s = document.createElement("span"); s.textContent = txt; t.appendChild(s); }
+    t.style.setProperty("--dur", Math.max(6, (txt.length * 20 + 56) * (reps / 2) / 55 * vel) + "s");
+    d.appendChild(t); w.insertBefore(d, w.firstChild);
+  }
 
   /* ---------- Arranque ---------- */
   let ocupado = false;
   function revisa() {
     if (ocupado) return; ocupado = true;
     try {
-      const on = activo(), ya = document.documentElement.classList.contains("posada");
-      if (on !== ya) decora(on);
-      else if (on) { const sc = document.getElementById("screens"); if (sc) { pintaIconos(sc); banner(sc); } }
+      const pos = posadaOn(), lu = lucesOn(), ni = nieveOn(), led = ledOn();
+      estilo(pos || lu || ni || led);
+      document.documentElement.classList.toggle("posada", pos);
+      luces(lu); nieve(ni);
+      const sc = document.getElementById("screens");
+      if (sc) {
+        if (pos) pintaIconos(sc);
+        const w = sc.querySelector(".home-wrap");
+        if (w) { banner(w, pos); letrero(w, led); }   // el letrero queda arriba de la cinta
+      }
     } finally { ocupado = false; }
   }
   function init() {

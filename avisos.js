@@ -265,6 +265,7 @@
     wrap.appendChild(dsRow({ icon: IC.aviso, jw: "violet", label: "Bloqueo limpieza", sub: "Quién firma, quién entra directo", onClick: abrirBloqueo }));
     wrap.appendChild(dsRow({ icon: IC.admin, jw: "blue", label: "Control", sub: "Tickets y borrado programado", onClick: abrirControl }));
     wrap.appendChild(dsRow({ icon: IC.tema, jw: "green", label: "Temas", sub: "Activar o desactivar", onClick: () => navigate({ screen: "adminTemas", title: "Temas" }) }));
+    wrap.appendChild(dsRow({ icon: IC.aviso, jw: "amber", label: "Letrero luminoso", sub: "Texto corriendo en el menú principal", onClick: abrirLetrero }));
     wrap.appendChild(dsRow({ icon: IC.audio, jw: "violet", label: "Audio", sub: "Activar o desactivar", onClick: () => navigate({ screen: "adminAudio", title: "Audio" }) }));
     return wrap;
   };
@@ -322,7 +323,36 @@
     c.addEventListener("change", () => cfgSet({ [clave]: c.checked }));
     return wrap;
   }
-  window.buildAdminTemas = () => paginaSwitch("Temas", ["Posada navideña 🪅", "Tacos, foquitos, nieve y una piñata que no se deja"], "nav", "Solo se ve en diciembre de 2026 y se quita sola el 1 de enero. Si te sale piñata sin dulces, no es culpa de la app.");
+  window.buildAdminTemas = () => {
+    const wrap = document.createElement("div"); wrap.className = "ad-page";
+    wrap.innerHTML = `<div class="ad-hero"><h2>Temas</h2><p>Se aplica a todos los teléfonos. Cada uno es independiente.</p></div>`;
+    [["Posada navideña 🪅", "Colores, íconos de comida y cinta con piñata", "nav"], ["Foquitos", "Guirnalda de luces arriba", "luces"], ["Nieve", "Puntitos dorados cayendo", "nieve"]].forEach(([t, s, k]) => {
+      const r = document.createElement("div"); r.className = "tg"; r.style.marginBottom = "10px";
+      r.innerHTML = `<span class="t"><b>${t}</b><small>${s}</small></span><label class="sw"><input type="checkbox"><i></i></label>`;
+      const c = r.querySelector("input"); c.checked = cfg()[k] !== false; c.addEventListener("change", () => cfgSet({ [k]: c.checked })); wrap.appendChild(r);
+    });
+    const n = document.createElement("p"); n.className = "ad-note"; n.textContent = "Solo se ven en diciembre de 2026 y se quitan solos el 1 de enero. Si te sale piñata sin dulces, no es culpa de la app."; wrap.appendChild(n);
+    return wrap;
+  };
+
+  /* --- Administración → Letrero luminoso: prender/apagar, cambiar el texto y la velocidad --- */
+  function abrirLetrero() {
+    const { body } = capa("Letrero luminoso", () => {});
+    const c = cfg(), vel = c.letreroVel || "normal";
+    body.innerHTML = `<div class="tg"><span class="t"><b>Letrero luminoso</b><small>Texto corriendo arriba del menú principal</small></span><label class="sw"><input type="checkbox" id="ldOn"><i></i></label></div>
+      <label class="av-f">Texto</label><input class="pr-in" id="ldTxt" maxlength="80" placeholder="¿PARA CUÁNDO EL AGUINALDO?" style="width:100%;box-sizing:border-box">
+      <label class="av-f">Velocidad</label><div class="av-bar" id="ldVel"><button type="button" data-v="lento">Lento</button><button type="button" data-v="normal">Normal</button><button type="button" data-v="rapido">Rápido</button></div>
+      <div class="pr-bt" style="margin-top:14px"><button type="button" class="go" id="ldSave">Guardar texto</button></div>
+      <p class="ad-note">Se aplica a todos los teléfonos al momento. Se ve en mayúsculas; si dejas el texto vacío vuelve al de siempre.</p>`;
+    const on = body.querySelector("#ldOn"), tx = body.querySelector("#ldTxt");
+    on.checked = c.letrero !== false; tx.value = c.letreroTxt || "¿PARA CUÁNDO EL AGUINALDO?";
+    on.addEventListener("change", () => cfgSet({ letrero: on.checked }));
+    const marca = v => body.querySelectorAll("#ldVel button").forEach(b => { const s = b.dataset.v === v; b.style.fontWeight = s ? "800" : "500"; b.style.outline = s ? "2px solid var(--accent,#0a84ff)" : "none"; });
+    marca(vel);
+    body.querySelectorAll("#ldVel button").forEach(b => b.addEventListener("click", () => { marca(b.dataset.v); cfgSet({ letreroVel: b.dataset.v }); }));
+    body.querySelector("#ldSave").addEventListener("click", () => { const v = tx.value.trim(); cfgSet({ letreroTxt: v }); if (!v) tx.value = "¿PARA CUÁNDO EL AGUINALDO?"; });
+  }
+
   window.buildAdminAudio = () => paginaSwitch("Audio", ["Sonido navideño", "Suena una vez al abrir la app"], "aud", "Si lo apagas, no suena en ningún teléfono.");
 
   /* ------------------------------ Registro liviano ------------------------------
