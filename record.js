@@ -238,6 +238,14 @@
   const CACHE_MIN = 60;   // minutos que dura la copia antes de volver a leer la hoja
   const EXCLUIDOS = ["fernando acuna"];
   const FUERA_RANKING = ["mari gonzalez"];   // aparece con sus puntos, pero NO participa en el ranking de vendedores
+  // Paulina García (accesorios) funciona igual que Maricarmen: fuera del ranking y solo ella ve su registro
+  const esPaulina = n => { n = norm(n); return /^paulina garcia\b/.test(n) || (/soto/.test(n) && /paulina|pau/.test(n)) || /^r\.? ?pau\b/.test(n); };
+  // ¿Quien usa el teléfono es la Paulina de accesorios? (Administración → Usuarios → Accesorios). Otra Paulina (limpieza) no entra.
+  const paulinaAccesorios = t => {
+    if (t[1] && t[1].slice(0, 4) !== "garc") return false;
+    try { const c = JSON.parse(localStorage.getItem("ishop_cfg") || "{}"), roles = c.roles ? JSON.parse(c.roles) : null; return !roles || !Array.isArray(roles.accesorios) || roles.accesorios.indexOf("paulina") >= 0; } catch (e) { return true; }
+  };
+  const esFuera = n => FUERA_RANKING.indexOf(norm(n)) >= 0 || esPaulina(n);
 
   const CONCEPTOS = ["mac", "accesorio para mac", "applecare mac", "ipad", "accesorio para ipad", "applecare ipad", "iphone", "accesorio para iphone",
     "applecare ios", "switch up ios", "iphone for life", "buyback", "watch (todas las series)", "accesorio para watch", "applecare watch",
@@ -298,7 +306,7 @@
       }
       const dia = [0, 0, 0, 0, 0, 0, 0];
       filas.forEach(f => f.d.forEach((v, n) => { dia[n] += v * f.pp; }));
-      personas.push({ nombre, filas, total: filas.reduce((a, f) => a + f.pts, 0), dia, fuera: FUERA_RANKING.indexOf(norm(nombre)) >= 0 });
+      personas.push({ nombre, filas, total: filas.reduce((a, f) => a + f.pts, 0), dia, fuera: esFuera(nombre) });
     }
     return { semana, personas };
   }
@@ -333,6 +341,7 @@
     if (APODOS[k]) k = APODOS[k];
     const cand = personas.filter(p => {
       const pn = norm(p.nombre).split(" ");
+      if (k === "paulina") return paulinaAccesorios(t) && esPaulina(p.nombre);
       if (k === "@cc") return pn[0] === "carlos" && pn[1] && pn[1][0] === "c";
       if (k === "@cp") return pn[0] === "carlos" && pn[1] && pn[1][0] === "p";
       if (norm(p.nombre) === t.join(" ")) return true;
@@ -555,5 +564,18 @@
     const ac = [0, 0, 0, 0, 0, 0, 0];
     p.filas.forEach(f => { if ([2, 5, 8, 14, 19].indexOf(f.idx) >= 0) f.d.forEach((v, n) => { ac[n] += v; }); });
     return { nombre: p.nombre, semana: d.semana, ac };
+  };
+
+  /* Administración → Puntos: todos los vendedores de la semana (incluye a quienes no entran al ranking).
+     Lee la misma hoja y usa la misma copia guardada (1 h). Con forzar=true pide la hoja de nuevo. Nunca escribe nada. */
+  window.ishopRecordTodos = async function (forzar) {
+    let c = null; try { c = JSON.parse(localStorage.getItem(CSV_CACHE) || "null"); } catch (e) {}
+    let sinConexion = false;
+    if (forzar || !c || !c.csv || (Date.now() - (c.ts || 0)) > CACHE_MIN * 60000) {
+      try { const csv = await bajarCSV(); c = { csv, ts: Date.now() }; try { localStorage.setItem(CSV_CACHE, JSON.stringify(c)); } catch (e) {} } catch (e) { sinConexion = true; }
+    }
+    if (!c || !c.csv) return null;
+    const d = parseGerencia(c.csv);
+    return { semana: d.semana, personas: d.personas, ts: c.ts || 0, sinConexion };
   };
 })();

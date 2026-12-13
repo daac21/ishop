@@ -265,6 +265,7 @@
     wrap.appendChild(dsRow({ icon: IC.aviso, jw: "violet", label: "Bloqueo limpieza", sub: "Quién firma, quién entra directo", onClick: abrirBloqueo }));
     wrap.appendChild(dsRow({ icon: IC.admin, jw: "blue", label: "Control", sub: "Tickets y borrado programado", onClick: abrirControl }));
     wrap.appendChild(dsRow({ icon: IC.tema, jw: "green", label: "Temas", sub: "Activar o desactivar", onClick: () => navigate({ screen: "adminTemas", title: "Temas" }) }));
+    wrap.appendChild(dsRow({ icon: IC.admin, jw: "green", label: "Puntos", sub: "Lo que lleva cada vendedor en la semana", onClick: abrirPuntos }));
     wrap.appendChild(dsRow({ icon: IC.aviso, jw: "amber", label: "Letrero luminoso", sub: "Texto corriendo en el menú principal", onClick: abrirLetrero }));
     wrap.appendChild(dsRow({ icon: IC.audio, jw: "violet", label: "Audio", sub: "Activar o desactivar", onClick: () => navigate({ screen: "adminAudio", title: "Audio" }) }));
     return wrap;
@@ -334,6 +335,48 @@
     const n = document.createElement("p"); n.className = "ad-note"; n.textContent = "Solo se ven en diciembre de 2026 y se quitan solos el 1 de enero. Si te sale piñata sin dulces, no es culpa de la app."; wrap.appendChild(n);
     return wrap;
   };
+
+  /* --- Administración → Puntos: puntos por vendedor y por día (dom–sáb), tomados de la hoja de gerencia. Solo lectura. --- */
+  function abrirPuntos() {
+    const { body } = capa("Puntos", () => {});
+    const DIAS = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"], hoy = new Date().getDay(), abierto = new Set();
+    const E = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const f = n => (Math.round(n * 10) / 10).toString();
+    let datos = null;
+    function pinta() {
+      if (!datos) { body.innerHTML = `<p class="av-empty">No se pudo leer la hoja de gerencia.</p><div class="pr-bt"><button type="button" class="go" id="puRe">Reintentar</button></div>`; body.querySelector("#puRe").addEventListener("click", () => carga(true)); return; }
+      const ps = datos.personas.slice().sort((a, b) => b.total - a.total), max = Math.max(1, ...ps.map(p => p.total));
+      const tot = ps.reduce((s, p) => s + p.total, 0), dia = [0, 0, 0, 0, 0, 0, 0]; ps.forEach(p => p.dia.forEach((v, i) => { dia[i] += v; }));
+      const hace = datos.ts ? Math.max(0, Math.round((Date.now() - datos.ts) / 60000)) : null;
+      body.innerHTML = `<style>
+        .pu-top{display:flex;gap:8px;margin-bottom:10px}.pu-top div{flex:1;border-radius:16px;padding:10px 12px;background:var(--surface,#fff);border:1px solid var(--border,#e5e5ea)}
+        .pu-top b{display:block;font-size:22px}.pu-top small{color:var(--text-secondary);font-size:12px}
+        .pu-c{border-radius:16px;padding:11px 12px;margin-bottom:8px;background:var(--surface,#fff);border:1px solid var(--border,#e5e5ea)}
+        .pu-h{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;padding:0;font:inherit;color:inherit;text-align:left}
+        .pu-h .n{flex:1;min-width:0;font-weight:650}.pu-h .n small{display:block;font-weight:400;font-size:11px;color:var(--text-secondary)}.pu-h strong{font-size:20px}
+        .pu-bar{height:6px;border-radius:3px;background:rgba(120,120,128,.18);margin:8px 0 6px;overflow:hidden}.pu-bar b{display:block;height:100%;border-radius:3px;background:#34c759}
+        .pu-d{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;font-size:11px}.pu-d span{border-radius:8px;padding:4px 0;background:rgba(120,120,128,.12)}
+        .pu-d span b{display:block;font-size:13px}.pu-d .hoy{outline:2px solid #c9a24a}.pu-d .z{opacity:.45}
+        .pu-f{margin-top:8px;font-size:12px;border-top:1px solid var(--border,#e5e5ea);padding-top:6px}.pu-f div{display:flex;justify-content:space-between;gap:8px;padding:2px 0}.pu-f em{font-style:normal;color:var(--text-secondary)}
+      </style>
+      <div class="pu-top"><div><small>${E(datos.semana || "Semana")}</small><b>${f(tot)}</b><small>puntos del equipo</small></div><div><small>Hoy (${DIAS[hoy]})</small><b>${f(dia[hoy])}</b><small>puntos hoy</small></div></div>
+      <p class="ad-note" style="margin:0 2px 10px">${datos.sinConexion ? "Sin conexión: datos de hace " + hace + " min." : "Hoja de gerencia · actualizada hace " + hace + " min."} Se lee la hoja, no Firebase.</p>
+      ${ps.map((p, i) => `<div class="pu-c"><button type="button" class="pu-h" data-i="${i}"><span class="n">${E(p.nombre)}${p.fuera ? "<small>Fuera del ranking</small>" : ""}</span><strong>${f(p.total)}</strong></button>
+        <div class="pu-bar"><b style="width:${Math.max(2, p.total / max * 100)}%"></b></div>
+        <div class="pu-d">${p.dia.map((v, d) => `<span class="${d === hoy ? "hoy" : ""} ${v ? "" : "z"}">${DIAS[d]}<b>${f(v)}</b></span>`).join("")}</div>
+        ${abierto.has(p.nombre) ? `<div class="pu-f">${p.filas.filter(x => x.suma > 0).map(x => `<div><span>${E(x.c)} <em>×${f(x.suma)}</em></span><b>${f(x.pts)}</b></div>`).join("") || "<em>Sin ventas todavía</em>"}</div>` : ""}</div>`).join("")}
+      <div class="pr-bt"><button type="button" class="go" id="puRe" style="background:rgba(120,120,128,.16);color:inherit">Actualizar ahora</button></div>
+      <p class="ad-note">Toca un nombre para ver qué vendió. “Actualizar ahora” vuelve a leer la hoja; si no, se reutiliza la copia de la última hora.</p>`;
+      body.querySelectorAll(".pu-h").forEach(b => b.addEventListener("click", () => { const n = ps[+b.dataset.i].nombre; abierto.has(n) ? abierto.delete(n) : abierto.add(n); pinta(); }));
+      body.querySelector("#puRe").addEventListener("click", () => carga(true));
+    }
+    async function carga(forzar) {
+      body.innerHTML = `<p class="av-empty">Cargando…</p>`;
+      try { datos = typeof window.ishopRecordTodos === "function" ? await window.ishopRecordTodos(forzar) : null; } catch (_) { datos = null; }
+      pinta();
+    }
+    carga(false);
+  }
 
   /* --- Administración → Letrero luminoso: prender/apagar, cambiar el texto y la velocidad --- */
   function abrirLetrero() {
