@@ -28,7 +28,28 @@
     const ks = Object.keys(d).sort();
     while (ks.length > 40) delete d[ks.shift()];
     try { const j = JSON.stringify(d); localStorage.setItem(KEY, j); localStorage.setItem(BKEY, j); } catch (e) {}
+    try { programaSubida(20000); } catch (e) {}
   }
+  window.ishopRecordItems = ITEMS;
+
+  /* Resumen de la semana para Administración → Puntos.
+     Sube SOLO los totales de esta persona (7 números + conteos) a un documento por semana, con 1 escritura
+     ~20 s después del último toque y solo si algo cambió. Lo anotado en el teléfono no se modifica ni se borra. */
+  const UPKEY = "ishop_record_up_v1";
+  let subT = null;
+  function programaSubida(ms) { clearTimeout(subT); subT = setTimeout(subir, ms); }
+  async function subir() {
+    if (typeof window.ishopLimSet !== "function") return;
+    const nom = miNombre(); if (!nom) return;
+    const wk = key(weekStart(0)), log = load()[wk] || [], dia = [0, 0, 0, 0, 0, 0, 0], it = {};
+    log.forEach(e => { if (e && e.d >= 0 && e.d < 7) { dia[e.d] += e.p; (it[e.i] = it[e.i] || [0, 0, 0, 0, 0, 0, 0])[e.d]++; } });
+    const sig = JSON.stringify([wk, nom, dia, it]);
+    try { if (localStorage.getItem(UPKEY) === sig) return; } catch (e) {}
+    const k = norm(nom).replace(/ /g, "_"); if (!k) return;
+    try { await window.ishopLimSet("puntos_" + wk, { [k]: { n: nom, dia, it: JSON.stringify(it), ts: Date.now() } }); try { localStorage.setItem(UPKEY, sig); } catch (e) {} } catch (e) {}
+  }
+  setTimeout(() => programaSubida(0), 8000); setTimeout(() => programaSubida(0), 45000);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") programaSubida(3000); });
   function weekStart(off) {
     const t = new Date(); t.setHours(0, 0, 0, 0);
     t.setDate(t.getDate() - t.getDay() + off * 7);

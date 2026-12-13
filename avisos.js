@@ -336,19 +336,17 @@
     return wrap;
   };
 
-  /* --- Administración → Puntos: puntos por vendedor y por día (dom–sáb), tomados de la hoja de gerencia. Solo lectura. --- */
+  /* --- Administración → Puntos: lo que anota cada vendedor en Récord (por día) y, aparte, la hoja de gerencia. --- */
   function abrirPuntos() {
     const { body } = capa("Puntos", () => {});
     const DIAS = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"], hoy = new Date().getDay(), abierto = new Set();
     const E = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     const f = n => (Math.round(n * 10) / 10).toString();
-    let datos = null;
-    function pinta() {
-      if (!datos) { body.innerHTML = `<p class="av-empty">No se pudo leer la hoja de gerencia.</p><div class="pr-bt"><button type="button" class="go" id="puRe">Reintentar</button></div>`; body.querySelector("#puRe").addEventListener("click", () => carga(true)); return; }
-      const ps = datos.personas.slice().sort((a, b) => b.total - a.total), max = Math.max(1, ...ps.map(p => p.total));
-      const tot = ps.reduce((s, p) => s + p.total, 0), dia = [0, 0, 0, 0, 0, 0, 0]; ps.forEach(p => p.dia.forEach((v, i) => { dia[i] += v; }));
-      const hace = datos.ts ? Math.max(0, Math.round((Date.now() - datos.ts) / 60000)) : null;
-      body.innerHTML = `<style>
+    const wkKey = off => { const t = new Date(); t.setHours(0, 0, 0, 0); t.setDate(t.getDate() - t.getDay() + off * 7); return { k: t.getFullYear() + "-" + p2(t.getMonth() + 1) + "-" + p2(t.getDate()), t }; };
+    let tab = "anot", off = 0, datos = null, gdatos = null;
+    const CSS = `<style>
+        .pu-seg{display:flex;gap:6px;margin-bottom:10px}.pu-seg button{flex:1;border:0;border-radius:12px;padding:9px;font:inherit;font-weight:600;background:rgba(120,120,128,.16);color:inherit}.pu-seg .on{background:var(--accent,#0a84ff);color:#fff}
+        .pu-wk{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}.pu-wk button{border:0;background:rgba(120,120,128,.16);color:inherit;border-radius:12px;width:40px;height:34px;font-size:18px}.pu-wk span{font-weight:650}
         .pu-top{display:flex;gap:8px;margin-bottom:10px}.pu-top div{flex:1;border-radius:16px;padding:10px 12px;background:var(--surface,#fff);border:1px solid var(--border,#e5e5ea)}
         .pu-top b{display:block;font-size:22px}.pu-top small{color:var(--text-secondary);font-size:12px}
         .pu-c{border-radius:16px;padding:11px 12px;margin-bottom:8px;background:var(--surface,#fff);border:1px solid var(--border,#e5e5ea)}
@@ -358,21 +356,55 @@
         .pu-d{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;font-size:11px}.pu-d span{border-radius:8px;padding:4px 0;background:rgba(120,120,128,.12)}
         .pu-d span b{display:block;font-size:13px}.pu-d .hoy{outline:2px solid #c9a24a}.pu-d .z{opacity:.45}
         .pu-f{margin-top:8px;font-size:12px;border-top:1px solid var(--border,#e5e5ea);padding-top:6px}.pu-f div{display:flex;justify-content:space-between;gap:8px;padding:2px 0}.pu-f em{font-style:normal;color:var(--text-secondary)}
-      </style>
-      <div class="pu-top"><div><small>${E(datos.semana || "Semana")}</small><b>${f(tot)}</b><small>puntos del equipo</small></div><div><small>Hoy (${DIAS[hoy]})</small><b>${f(dia[hoy])}</b><small>puntos hoy</small></div></div>
-      <p class="ad-note" style="margin:0 2px 10px">${datos.sinConexion ? "Sin conexión: datos de hace " + hace + " min." : "Hoja de gerencia · actualizada hace " + hace + " min."} Se lee la hoja, no Firebase.</p>
-      ${ps.map((p, i) => `<div class="pu-c"><button type="button" class="pu-h" data-i="${i}"><span class="n">${E(p.nombre)}${p.fuera ? "<small>Fuera del ranking</small>" : ""}</span><strong>${f(p.total)}</strong></button>
-        <div class="pu-bar"><b style="width:${Math.max(2, p.total / max * 100)}%"></b></div>
-        <div class="pu-d">${p.dia.map((v, d) => `<span class="${d === hoy ? "hoy" : ""} ${v ? "" : "z"}">${DIAS[d]}<b>${f(v)}</b></span>`).join("")}</div>
-        ${abierto.has(p.nombre) ? `<div class="pu-f">${p.filas.filter(x => x.suma > 0).map(x => `<div><span>${E(x.c)} <em>×${f(x.suma)}</em></span><b>${f(x.pts)}</b></div>`).join("") || "<em>Sin ventas todavía</em>"}</div>` : ""}</div>`).join("")}
-      <div class="pr-bt"><button type="button" class="go" id="puRe" style="background:rgba(120,120,128,.16);color:inherit">Actualizar ahora</button></div>
-      <p class="ad-note">Toca un nombre para ver qué vendió. “Actualizar ahora” vuelve a leer la hoja; si no, se reutiliza la copia de la última hora.</p>`;
-      body.querySelectorAll(".pu-h").forEach(b => b.addEventListener("click", () => { const n = ps[+b.dataset.i].nombre; abierto.has(n) ? abierto.delete(n) : abierto.add(n); pinta(); }));
-      body.querySelector("#puRe").addEventListener("click", () => carga(true));
+      </style>`;
+    const barra = () => `${CSS}<div class="pu-seg"><button type="button" data-t="anot" class="${tab === "anot" ? "on" : ""}">Lo que anotan</button><button type="button" data-t="ger" class="${tab === "ger" ? "on" : ""}">Hoja de gerencia</button></div>`;
+    const enlaza = () => {
+      body.querySelectorAll(".pu-seg button").forEach(b => b.addEventListener("click", () => { tab = b.dataset.t; abierto.clear(); carga(false); }));
+      body.querySelectorAll(".pu-h").forEach(b => b.addEventListener("click", () => { const n = b.dataset.n; abierto.has(n) ? abierto.delete(n) : abierto.add(n); pinta(); }));
+      const re = body.querySelector("#puRe"); if (re) re.addEventListener("click", () => carga(true));
+      body.querySelectorAll(".pu-wk button").forEach(b => b.addEventListener("click", () => { off = Math.min(0, off + (+b.dataset.w)); abierto.clear(); carga(false); }));
+    };
+    function tarjeta(n, sub, total, max, dia, filas, esHoyCol) {
+      return `<div class="pu-c"><button type="button" class="pu-h" data-n="${E(n)}"><span class="n">${E(n)}${sub ? "<small>" + E(sub) + "</small>" : ""}</span><strong>${f(total)}</strong></button>
+        <div class="pu-bar"><b style="width:${Math.max(2, total / max * 100)}%"></b></div>
+        <div class="pu-d">${dia.map((v, d) => `<span class="${esHoyCol && d === hoy ? "hoy" : ""} ${v ? "" : "z"}">${DIAS[d]}<b>${f(v)}</b></span>`).join("")}</div>
+        ${abierto.has(n) ? `<div class="pu-f">${filas.join("") || "<em>Sin ventas todavía</em>"}</div>` : ""}</div>`;
     }
+    function pintaAnot() {
+      const w = wkKey(off), it = window.ishopRecordItems || {};
+      const ps = Object.values(datos || {}).filter(x => x && Array.isArray(x.dia)).map(x => ({ n: x.n || "?", dia: x.dia.map(Number), ts: x.ts || 0, it: (() => { try { return JSON.parse(x.it || "{}"); } catch (_) { return {}; } })() }));
+      ps.forEach(p => { p.total = p.dia.reduce((s, v) => s + v, 0); });
+      ps.sort((a, b) => b.total - a.total);
+      const max = Math.max(1, ...ps.map(p => p.total)), tot = ps.reduce((s, p) => s + p.total, 0), dh = ps.reduce((s, p) => s + (p.dia[hoy] || 0), 0);
+      const fin = new Date(w.t); fin.setDate(fin.getDate() + 6);
+      body.innerHTML = barra() + `<div class="pu-wk"><button type="button" data-w="-1">‹</button><span>${w.t.getDate()}/${w.t.getMonth() + 1} – ${fin.getDate()}/${fin.getMonth() + 1}${off === 0 ? " · esta semana" : ""}</span><button type="button" data-w="1" style="visibility:${off < 0 ? "visible" : "hidden"}">›</button></div>
+        <div class="pu-top"><div><small>Puntos del equipo</small><b>${f(tot)}</b><small>${ps.length} vendedor${ps.length === 1 ? "" : "es"}</small></div><div><small>${off === 0 ? "Hoy (" + DIAS[hoy] + ")" : "Semana"}</small><b>${off === 0 ? f(dh) : f(tot)}</b><small>puntos</small></div></div>
+        ${ps.map(p => { const hace = p.ts ? Math.max(0, Math.round((Date.now() - p.ts) / 60000)) : null;
+          const filas = Object.keys(p.it).map(id => { const c = (p.it[id] || []).reduce((s, v) => s + v, 0); const x = it[id] || { n: id, p: 0 }; return c ? `<div><span>${E(x.n)} <em>×${c}</em></span><b>${f(c * x.p)}</b></div>` : ""; });
+          return tarjeta(p.n, hace == null ? "" : "actualizó hace " + (hace < 60 ? hace + " min" : Math.round(hace / 60) + " h"), p.total, max, p.dia, filas, off === 0); }).join("") || `<p class="av-empty">Nadie ha anotado puntos esta semana (o todavía no se han sincronizado).</p>`}
+        <div class="pr-bt"><button type="button" class="go" id="puRe" style="background:rgba(120,120,128,.16);color:inherit">Actualizar</button></div>
+        <p class="ad-note">Cada teléfono manda sus totales ~20 segundos después de anotar. Lo anotado en cada teléfono no se borra. Una lectura por pantalla.</p>`;
+      enlaza();
+    }
+    function pintaGer() {
+      if (!gdatos) { body.innerHTML = barra() + `<p class="av-empty">No se pudo leer la hoja de gerencia.</p><div class="pr-bt"><button type="button" class="go" id="puRe">Reintentar</button></div>`; enlaza(); return; }
+      const ps = gdatos.personas.slice().sort((a, b) => b.total - a.total), max = Math.max(1, ...ps.map(p => p.total)), tot = ps.reduce((s, p) => s + p.total, 0), dia = [0, 0, 0, 0, 0, 0, 0];
+      ps.forEach(p => p.dia.forEach((v, i) => { dia[i] += v; }));
+      const hace = gdatos.ts ? Math.max(0, Math.round((Date.now() - gdatos.ts) / 60000)) : 0;
+      body.innerHTML = barra() + `<div class="pu-top"><div><small>${E(gdatos.semana || "Semana")}</small><b>${f(tot)}</b><small>puntos del equipo</small></div><div><small>Hoy (${DIAS[hoy]})</small><b>${f(dia[hoy])}</b><small>puntos hoy</small></div></div>
+        <p class="ad-note" style="margin:0 2px 10px">${gdatos.sinConexion ? "Sin conexión: datos de hace " + hace + " min." : "Hoja de gerencia · actualizada hace " + hace + " min."} Gerencia sube el día anterior.</p>
+        ${ps.map(p => tarjeta(p.nombre, p.fuera ? "Fuera del ranking" : "", p.total, max, p.dia, p.filas.filter(x => x.suma > 0).map(x => `<div><span>${E(x.c)} <em>×${f(x.suma)}</em></span><b>${f(x.pts)}</b></div>`), true)).join("")}
+        <div class="pr-bt"><button type="button" class="go" id="puRe" style="background:rgba(120,120,128,.16);color:inherit">Actualizar ahora</button></div>`;
+      enlaza();
+    }
+    const pinta = () => tab === "anot" ? pintaAnot() : pintaGer();
     async function carga(forzar) {
-      body.innerHTML = `<p class="av-empty">Cargando…</p>`;
-      try { datos = typeof window.ishopRecordTodos === "function" ? await window.ishopRecordTodos(forzar) : null; } catch (_) { datos = null; }
+      body.innerHTML = barra() + `<p class="av-empty">Cargando…</p>`; enlaza();
+      try {
+        if (tab === "anot") datos = typeof window.ishopLimGet === "function" ? await conTiempo(window.ishopLimGet("puntos_" + wkKey(off).k), 9000) : null;
+        else gdatos = typeof window.ishopRecordTodos === "function" ? await window.ishopRecordTodos(forzar) : null;
+      } catch (_) { datos = null; gdatos = null; }
+      if (datos === "timeout") datos = null;
       pinta();
     }
     carga(false);
