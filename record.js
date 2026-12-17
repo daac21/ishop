@@ -352,6 +352,8 @@
   }
 
   // ¿Quién soy? Se deduce del nombre de Ajustes (con apodos). Solo ese nombre abre detalle.
+  // Solo el administrador (Daniel Alvarado) ve el botón "Actualizar ahora" del récord del equipo
+  function esAdminRecord() { const t = norm(miNombre()).split(" ").filter(Boolean); return (t[0] === "daniel" || t[0] === "dani") && (!t[1] || t[1].slice(0, 5) === "alvar"); }
   function miNombre() { try { return String((typeof ishopAjustes === "function" ? ishopAjustes().nombre : JSON.parse(localStorage.getItem("ishop_ajustes") || "{}").nombre) || "").trim(); } catch (e) { return ""; } }
   const APODOS = { lalo: "eduardo", dani: "daniel", ceci: "cecilia", montse: "montserrat", chucho: "jesus", kolaz: "@cc", kolitaz: "@cc", koli: "@cc", maricarmen: "mari" };
   function miClaveSheet(personas) {
@@ -439,7 +441,7 @@
   window.buildRecordEquipo = function buildRecordEquipo() {
     const wrap = document.createElement("div");
     wrap.className = "rq";
-    let datos = null, ts = 0, estado = "carga", modo = "sem", sel = null, original = false;
+    let datos = null, ts = 0, estado = "carga", modo = "sem", sel = null, original = false, actualizando = false;
 
     function cargarCache() {
       try { const c = JSON.parse(localStorage.getItem(CSV_CACHE) || "null"); if (c && c.csv) { datos = parseGerencia(c.csv); ts = c.ts || 0; estado = "cache"; } } catch (e) {}
@@ -472,7 +474,8 @@
           <span class="rq-pts"><strong>${p.total}</strong><span>pts</span></span></${mine ? "button" : "div"}>`; }).join("")}
         ${esp ? `<div class="rq-lbl" style="margin-top:14px">TU REGISTRO · NO ENTRA AL RANKING</div><button class="rq-card me" data-p="${esc(esp.nombre)}"><span class="rq-av" style="background:${colorDe(esp.nombre)}">${esc(esp.nombre[0].toUpperCase())}</span><span class="rq-mid"><div class="rq-nm">${esc(esp.nombre)}<em>Tú</em></div></span><span class="rq-pts"><strong>${esp.total}</strong><span>pts</span></span></button>` : ""}
         <div class="rq-hint">${yo ? "Toca tu nombre para ver tu detalle y comparar." : "No identifiqué tu nombre en la hoja. Revisa que tu nombre en Ajustes sea el de siempre."}</div>`}
-        <button class="rq-add" data-go="1">＋ Agregar mis ventas de hoy</button>`;
+        <button class="rq-add" data-go="1">＋ Agregar mis ventas de hoy</button>
+        ${esAdminRecord() ? `<button class="rq-add" data-upd="1" ${actualizando ? "disabled" : ""} style="margin-top:10px;background:rgba(120,120,128,.18);color:inherit;box-shadow:none">${actualizando ? "Actualizando…" : "↻ Actualizar ahora"}</button>` : ""}`;
     }
 
     // ---------- % Servicios: metas semanales con lo que yo anoto ----------
@@ -560,6 +563,7 @@
       if ((b = t.closest("[data-m]"))) { modo = b.dataset.m; pintar(); }
       else if (t.closest("[data-back]")) { if (original) original = false; else sel = null; wrap.innerHTML = ""; pintar(); }
       else if (t.closest("[data-go]")) navigate({ screen: "record", title: "Récord" });
+      else if (t.closest("[data-upd]")) { if (!actualizando && esAdminRecord()) { actualizando = true; pintar(); refrescar().finally(() => { actualizando = false; pintar(); }); } }
       else if (t.closest("[data-retry]")) { estado = "carga"; pintar(); refrescar(); }
       else if ((b = t.closest("[data-p]"))) { sel = b.dataset.p; pintar(); wrap.scrollTop = 0; const s = document.getElementById("screens"); if (s) s.scrollTop = 0; }
     });
