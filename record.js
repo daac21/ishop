@@ -256,6 +256,7 @@
   const SHEET_ID_REAL = "1IZ-agdDv36efr-7rDDvY7bbEHT_srJfb7Tx_NlffbPo";
   const SHEET_HTML = "https://docs.google.com/spreadsheets/d/" + SHEET_ID_REAL + "/htmlview";
   const CSV_CACHE = "ishop_record_gerencia_csv_v1";
+  const SYNCKEY = "ishop_record_sync_v1";   // último aviso de "actualizar ahora" ya atendido en este teléfono
   const CACHE_MIN = 60;   // minutos que dura la copia antes de volver a leer la hoja
   const EXCLUIDOS = ["fernando acuna"];
   const FUERA_RANKING = ["mari gonzalez"];   // aparece con sus puntos, pero NO participa en el ranking de vendedores
@@ -441,18 +442,35 @@
   window.buildRecordEquipo = function buildRecordEquipo() {
     const wrap = document.createElement("div");
     wrap.className = "rq";
-    let datos = null, ts = 0, estado = "carga", modo = "sem", sel = null, original = false, actualizando = false;
+    let datos = null, ts = 0, estado = "carga", modo = "sem", sel = null, original = false, actualizando = false, enCurso = false;
 
     function cargarCache() {
       try { const c = JSON.parse(localStorage.getItem(CSV_CACHE) || "null"); if (c && c.csv) { datos = parseGerencia(c.csv); ts = c.ts || 0; estado = "cache"; } } catch (e) {}
     }
     async function refrescar() {
+      enCurso = true;
       try {
         const csv = await bajarCSV();
         datos = parseGerencia(csv); ts = Date.now(); estado = "ok";
         try { localStorage.setItem(CSV_CACHE, JSON.stringify({ csv, ts })); } catch (e) {}
       } catch (e) { estado = datos ? "cache" : "error"; }
+      enCurso = false;
       pintar();
+    }
+    // Aviso de "actualizar ahora" del administrador: 1 lectura al abrir esta pantalla. Si hay un aviso nuevo, esta persona vuelve a leer la hoja (una vez).
+    async function revisaSync() {
+      if (typeof window.ishopLimGet !== "function") return;
+      try {
+        const d = await window.ishopLimGet("record_sync");
+        if (d && d.ts && String(d.ts) !== localStorage.getItem(SYNCKEY)) { try { localStorage.setItem(SYNCKEY, String(d.ts)); } catch (e) {} if (!enCurso) await refrescar(); }
+      } catch (e) {}
+    }
+    // El administrador toca "Actualizar ahora": lee la hoja y deja 1 aviso para todos los teléfonos
+    async function actualizarParaTodos() {
+      await refrescar();
+      if (estado !== "ok" || typeof window.ishopLimSet !== "function") return;
+      try { localStorage.setItem(SYNCKEY, String(ts)); } catch (e) {}
+      try { await window.ishopLimSet("record_sync", { ts, por: miNombre() }); } catch (e) {}
     }
     function estadoHTML() {
       if (estado === "ok" || (estado === "cache" && ts && Date.now() - ts < CACHE_MIN * 60000)) return `<div class="rq-live">Datos de gerencia · actualizados ${hace(ts)}</div>`;
@@ -563,7 +581,7 @@
       if ((b = t.closest("[data-m]"))) { modo = b.dataset.m; pintar(); }
       else if (t.closest("[data-back]")) { if (original) original = false; else sel = null; wrap.innerHTML = ""; pintar(); }
       else if (t.closest("[data-go]")) navigate({ screen: "record", title: "Récord" });
-      else if (t.closest("[data-upd]")) { if (!actualizando && esAdminRecord()) { actualizando = true; pintar(); refrescar().finally(() => { actualizando = false; pintar(); }); } }
+      else if (t.closest("[data-upd]")) { if (!actualizando && esAdminRecord()) { actualizando = true; pintar(); actualizarParaTodos().finally(() => { actualizando = false; pintar(); }); } }
       else if (t.closest("[data-retry]")) { estado = "carga"; pintar(); refrescar(); }
       else if ((b = t.closest("[data-p]"))) { sel = b.dataset.p; pintar(); wrap.scrollTop = 0; const s = document.getElementById("screens"); if (s) s.scrollTop = 0; }
     });
@@ -571,6 +589,7 @@
     cargarCache(); pintar();
     // Una sola lectura por visita, y solo si no hay copia o ya pasó más de 1 hora desde la última
     if (!datos || !ts || Date.now() - ts > CACHE_MIN * 60000) refrescar();
+    revisaSync();
     return wrap;
   };
 
