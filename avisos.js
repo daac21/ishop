@@ -258,6 +258,7 @@
     wrap.innerHTML = `<div class="ad-hero"><h2>Administración</h2><p>Accesos y ajustes para todo el equipo.</p></div>`;
     wrap.appendChild(dsRow({ icon: IC.users, jw: "blue", label: "Usuarios", sub: "Quién usa la app", onClick: abrirUsuarios2 }));
     wrap.appendChild(dsRow({ icon: IC.admin, jw: "green", label: "Contratos", sub: cfg().contratosOk === true ? "Desbloqueados: captura de datos y PDF" : "Bloqueados: solo fotos", onClick: abrirContratos }));
+    wrap.appendChild(dsRow({ icon: IC.aviso, jw: "rose", label: "Aviso del día", sub: "Letrero general arriba del inicio · prender y apagar", onClick: abrirAvisoG }));
     wrap.appendChild(dsRow({ icon: IC.aviso, jw: "amber", label: "Avisos", sub: "Mensajes para el equipo (solo lectura)", onClick: abrirAvisosAdmin }));
     wrap.appendChild(dsRow({ icon: IC.bodega, jw: "amber", label: "Bodega", sub: "Contraseñas para entrar", onClick: () => navigate({ screen: "adminAcceso", target: "bodega", title: "Bodega" }) }));
     wrap.appendChild(dsRow({ icon: IC.aviso, jw: "rose", label: "Accesorios", sub: "Contraseñas y usuarios", onClick: () => navigate({ screen: "adminAcceso", target: "accesorios", title: "Accesorios" }) }));
@@ -1210,8 +1211,9 @@
     const mu = document.createElement("div"); mu.className = "mu-host";
     const pr = document.createElement("div"); pr.className = "pr-host";
     const ms = document.createElement("div"); ms.className = "ms-host";
-    w.append(ms, av, mu, pr);
-    iniciar(); pintarMsgBanner(ms); pintarBanner(av); pintarMueble(mu); pintarPromoBanner(pr);
+    const ag = document.createElement("div"); ag.className = "ag-host";
+    w.append(ag, ms, av, mu, pr);
+    pintarAvisoG(ag); iniciar(); pintarMsgBanner(ms); pintarBanner(av); pintarMueble(mu); pintarPromoBanner(pr);
     return w;
   };
 
@@ -1300,6 +1302,59 @@
   window.addEventListener("ishop-lim-listo", () => setTimeout(msgRevisar, 800));
   window.addEventListener("load", () => setTimeout(() => { pintarMsgBanner(); msgRevisar(); }, 1800));
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { pintarMsgBanner(); msgRevisar(); } });
+
+
+  /* ------------------------------ Aviso del día (general, para todos): arriba del inicio, sobre el mueble y el aviso de limpieza ------------------------------ */
+  const AG_TXT0 = "Recuerden que no se puede vender iPhone Duo, Switch Up de 1 TB y de 2 TB.";
+  const agLeer = () => {
+    const raw = cfg().avisoG;
+    if (raw === undefined) return { txt: AG_TXT0, ts: Date.parse("2026-12-17T19:00:00-06:00"), dias: 1, on: true };   // el aviso de hoy, hasta que lo cambies en Administración
+    try { const g = JSON.parse(raw); return g && typeof g === "object" ? g : null; } catch (_) { return null; }
+  };
+  const agVigente = g => !!(g && g.on !== false && String(g.txt || "").trim() && (g.dias < 0 || Date.now() < (+g.ts || 0) + g.dias * 864e5));
+  const agVence = g => g.dias < 0 ? "Hasta que lo quites" : "Vence " + fDia((+g.ts || 0) + g.dias * 864e5);
+  const agCss = `
+  .ag-host:empty{ display:none; }
+  .ag-ban{ display:flex; align-items:flex-start; gap:12px; width:100%; margin:0 0 12px; padding:14px 15px; border:0; border-radius:20px; text-align:left; font:inherit; color:#fff; background:linear-gradient(135deg,#e5392e,#b3261e); box-shadow:0 10px 22px rgba(179,38,30,.28); }
+  .ag-ban .ic{ flex:none; width:36px; height:36px; border-radius:50%; background:rgba(255,255,255,.22); display:grid; place-items:center; } .ag-ban .ic svg{ width:20px; height:20px; }
+  .ag-ban small{ display:block; font-size:11px; font-weight:800; letter-spacing:.14em; text-transform:uppercase; opacity:.85; }
+  .ag-ban b{ display:block; margin-top:2px; font-size:16px; line-height:1.35; font-weight:700; white-space:pre-wrap; word-break:break-word; }
+  `;
+  const agSt = document.createElement("style"); agSt.id = "agCss"; agSt.textContent = agCss; document.head.appendChild(agSt);
+  function pintarAvisoG(solo) {
+    (solo ? [solo] : Array.from(document.querySelectorAll(".ag-host"))).forEach(h => {
+      h.innerHTML = ""; const g = agLeer(); if (!agVigente(g)) return;
+      const b = document.createElement("div"); b.className = "ag-ban"; b.setAttribute("role", "alert");
+      b.innerHTML = `<span class="ic">${IC.aviso}</span><span><small>Aviso del día</small><b></b></span>`; b.querySelector("b").textContent = g.txt; h.appendChild(b);
+    });
+  }
+  window.addEventListener("ishop-config", () => pintarAvisoG());
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) pintarAvisoG(); });
+
+  /* --- Administración → Aviso del día: texto, cuánto dura, prender / apagar --- */
+  function abrirAvisoG() {
+    const { body } = capa("Aviso del día", () => {});
+    const g0 = agLeer() || { txt: "", dias: 1, on: false };
+    const durs = [["-1", "Hasta que yo lo quite"], ["1", "1 día"], ["2", "2 días"], ["3", "3 días"], ["7", "7 días"]];
+    body.innerHTML = `<div class="tg"><span class="t"><b>Mostrar el aviso</b><small>Sale arriba del inicio para todos</small></span><label class="sw"><input type="checkbox" id="agOn"><i></i></label></div>
+      <label class="av-f">Mensaje</label><textarea class="pr-in ms-ta" id="agTxt" maxlength="300" placeholder="Escribe el aviso…"></textarea>
+      <label class="av-f">Cuánto tiempo se queda</label><select class="pr-sel" id="agDur" style="width:100%">${durs.map(o => `<option value="${o[0]}">${o[1]}</option>`).join("")}</select>
+      <div class="pr-bt" style="margin-top:14px"><button type="button" id="agPrev">Vista previa</button><button type="button" class="go" id="agSave">Guardar y publicar</button></div>
+      <p class="ad-note" id="agEst"></p>
+      <p class="ad-note">Al guardar, los días empiezan a contar desde ese momento. Apagar el interruptor lo quita de todas las pantallas al instante.</p>`;
+    const q = s => body.querySelector(s), on = q("#agOn"), tx = q("#agTxt"), du = q("#agDur"), est = q("#agEst");
+    on.checked = g0.on !== false; tx.value = g0.txt || ""; du.value = String(g0.dias != null ? g0.dias : 1);
+    if (!Array.from(du.options).some(o => o.value === du.value)) du.value = "1";
+    const estado = () => { const g = agLeer(); est.textContent = agVigente(g) ? "Ahora se está mostrando. " + agVence(g) + "." : (g && g.txt ? "Ahora no se muestra (apagado o ya venció)." : "No hay aviso publicado."); };
+    estado();
+    on.addEventListener("change", () => { const g = agLeer() || { txt: tx.value.trim(), ts: Date.now(), dias: +du.value }; cfgSet({ avisoG: JSON.stringify(Object.assign({}, g, { on: on.checked })) }); pintarAvisoG(); estado(); });
+    q("#agPrev").addEventListener("click", () => { const h = document.createElement("div"); h.className = "ag-host"; const t = tx.value.trim(); if (!t) { alert("Escribe el mensaje."); return; } const old = body.querySelector(".ag-prev"); if (old) old.remove(); h.classList.add("ag-prev"); body.insertBefore(h, q("#agPrev").parentNode); h.innerHTML = `<div class="ag-ban"><span class="ic">${IC.aviso}</span><span><small>Aviso del día</small><b></b></span></div>`; h.querySelector("b").textContent = t; });
+    q("#agSave").addEventListener("click", () => {
+      const t = tx.value.trim(); if (!t) { alert("Escribe el mensaje."); return; }
+      cfgSet({ avisoG: JSON.stringify({ txt: t, ts: Date.now(), dias: +du.value, on: on.checked }) }); pintarAvisoG(); estado();
+      if (typeof window.ishopSyncToast === "function") window.ishopSyncToast(true, "✓ Aviso publicado");
+    });
+  }
 
   /* --- Administración → Contratos: desbloquear la captura de datos y los PDF en todos los teléfonos --- */
   function abrirContratos() {

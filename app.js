@@ -371,6 +371,8 @@ const dataReady = loadAllData();
 let stack = [{ screen: "home", title: "iShop Tools" }];
 const MESES = [3, 6, 9, 10, 12, 13, 15];
 const MEMBRESIA_SWITCH = 399;
+// iPhone Duo de 1 TB y 2 TB NO entran al programa Switch Up
+const switchBloqueado = (modelo, cap) => /\bduo\b/i.test(String(modelo || "")) && /^\s*[12]\s*tb\s*$/i.test(String(cap || ""));
 
 function money(n) {
   if (n === null || n === undefined || isNaN(n)) return "Precio pendiente";
@@ -1974,7 +1976,7 @@ function buildTradeInAltFinancing(tradeIn, newModel, newCapacity, newPrice, ac) 
     <option value="IFL_SOLO">iPhone For Life (solo, sin AC)</option>
     <option value="GET">GET + AC</option>
     <option value="GET_SOLO">GET (solo, sin AC)</option>
-    <option value="switchup">Switch Up</option>
+    ${switchBloqueado(newModel, newCapacity) ? "" : '<option value="switchup">Switch Up</option>'}
   `;
   wrap.appendChild(select);
 
@@ -2048,6 +2050,7 @@ function buildSwitchSelect(path) {
   const isLeaf = Object.values(node).every(v => v === null || typeof v === "number");
   if (isLeaf) {
     Object.entries(node).forEach(([cap, price]) => {
+      if (switchBloqueado(path[path.length - 1], cap)) return;   // Duo 1 TB / 2 TB: no entra a Switch Up
       const btn = document.createElement("button");
       btn.className = "sub-btn";
       btn.innerHTML = `<span>${cap}</span><span style="font-weight:650;">${money(price)}</span>`;
@@ -2079,6 +2082,7 @@ function buildSwitchSelect(path) {
 function buildSwitchResult(newModel, newCapacity) {
   let costo = 0;
   const wrap = document.createElement("div");
+  if (switchBloqueado(newModel, newCapacity)) { wrap.appendChild(buildPlaceholder("No aplica", "🚫", newModel + " " + newCapacity + " no entra al programa Switch Up.")); return wrap; }
   const newPrice = PRECIOS_IPHONE?.[newModel]?.[newCapacity] ?? null;
   const ac = findApplecareForModel(newModel);
   let incluir = true;
