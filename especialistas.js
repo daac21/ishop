@@ -130,8 +130,8 @@
       const y = TOP + i * RH, r = rows[i];
       c.strokeStyle = "#9a9a9a"; c.lineWidth = 1;
       for (let j = 0; j < 7; j++) {
-        const x = X0 + j * DW; c.fillStyle = d.de[j] ? "#c9f2ef" : (t.tipo === "c" || t.tipo === "ac") ? "#fff" : "#e6e6e6"; c.fillRect(x, y, DW, RH); c.strokeRect(x, y, DW, RH);
-        if (d.de[j]) { c.fillStyle = "#16335a"; c.font = "bold 20px Helvetica, Arial, sans-serif"; cen(c, "DE", x, y + 36, DW); }
+        const x = X0 + j * DW; const dd = d.de[j] && t.tipo !== "c"; c.fillStyle = dd ? "#c9f2ef" : (t.tipo === "c" || t.tipo === "ac") ? "#fff" : "#e6e6e6"; c.fillRect(x, y, DW, RH); c.strokeRect(x, y, DW, RH);
+        if (dd) { c.fillStyle = "#16335a"; c.font = "bold 20px Helvetica, Arial, sans-serif"; cen(c, "DE", x, y + 36, DW); }
         else if (t.tipo === "c" || t.tipo === "ac") { c.fillStyle = "#111"; c.font = "22px Helvetica, Arial, sans-serif"; cen(c, String(r.vals[j] || 0), x, y + 36, DW); }
         else { c.fillStyle = "#fff"; rr(c, x + 11, y + 17, 26, 26, 5); c.fill(); c.strokeStyle = "#8a8a8a"; c.stroke(); if (r.vals[j]) paloma(c, x + 24, y + 31, 26); }
       }
@@ -305,7 +305,7 @@
         const seg = (arr, act, attr) => `<span class="e2-seg">${arr.map(z => `<span data-${attr}="${z[0]}" class="${String(act) === String(z[0]) ? "on" : ""}">${z[1]}</span>`).join("")}</span>`;
         const cab = DIAS_L.map((n, j) => { const f = diaDe(ini, j); return `<div class="e2-dh ${datos.de[j] ? "de" : ""} ${off === 0 && j === hoyI ? "hoy" : ""}">${n.slice(0, 3)}<b>${f.getDate()}</b></div>`; }).join("");
         const fila = (t, i) => {
-          const x = r[i], f0 = (j, cont) => datos.de[j] ? `<div class="e2-c z">DE</div>` : cont;
+          const x = r[i], f0 = (j, cont) => datos.de[j] && t.tipo !== "c" ? `<div class="e2-c z">DE</div>` : cont;
           let cel = "", sub = "";
           if (t.id === "t7") {
             cel = x.vals.map((v, j) => f0(j, v ? `<div class="e2-c k">✓</div>` : diaDe(ini, j).getDate() < 10 ? `<button type="button" class="e2-c" data-ck="t7" data-j="${j}"></button>` : `<div class="e2-c lk">🔒</div>`)).join("");
