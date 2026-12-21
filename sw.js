@@ -3,7 +3,7 @@
    - Con Internet siempre trae lo más nuevo; sin Internet usa lo último guardado.
    - Lo que se hace sin conexión queda en el teléfono y se envía solo al volver el Internet (lo maneja Firebase en sync.js).
    Para forzar que todos bajen una versión nueva de este archivo, cambia VERSION. */
-const VERSION = "ishop-sw-18";
+const VERSION = "ishop-sw-19";
 const CORE = [
  "./",
  "index.html",
@@ -28,7 +28,7 @@ const CORE = [
  "posada.js?v=2",
  "especialistas.js?v=5",
  "cotizacion.js?v=2",
- "checklist.js?v=1",
+ "checklist.js?v=2",
  "imágenes/docs/banner.jpg",
  "imágenes/docs/premium-reseller.png",
  "record.js?v=13",
@@ -77,7 +77,7 @@ self.addEventListener("install", e => {
 });
 
 self.addEventListener("activate", e => {
-  e.waitUntil((async () => { const ks = await caches.keys(); await Promise.all(ks.filter(k => k !== VERSION).map(k => caches.delete(k))); await self.clients.claim(); })());
+  e.waitUntil((async () => { const ks = await caches.keys(); await Promise.all(ks.filter(k => k !== VERSION && !k.startsWith("ishop-ocr")).map(k => caches.delete(k))); await self.clients.claim(); })());
 });
 
 self.addEventListener("fetch", e => {
@@ -98,6 +98,11 @@ async function manejar(r, u, mismo) {
     try {
       return await Promise.race([red(), new Promise((_, no) => setTimeout(() => no(0), g ? 4000 : 20000))]);
     } catch (_) { return g || Response.error(); }
+  }
+  if (mismo && /\/libs\/tesseract\//.test(u.pathname)) {                    // lector de texto: se guarda aparte y no se vuelve a bajar
+    const oc = await caches.open("ishop-ocr-1"), og = await oc.match(u.origin + u.pathname);
+    if (og) return og;
+    const rs = await fetch(r); if (rs && rs.ok) oc.put(u.origin + u.pathname, rs.clone()).catch(() => {}); return rs;
   }
   const g = await c.match(clave);                                          // el resto: lo guardado al instante y se actualiza por detrás
   if (g) { red().catch(() => {}); return g; }

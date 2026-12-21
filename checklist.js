@@ -80,7 +80,8 @@
     .ck-ov .top button{ border:0; background:none; color:#0a84ff; font:inherit; font-size:16px; font-weight:600; padding:8px 4px; }
     .ck-ov .bd{ flex:1; overflow-y:auto; padding:12px 12px calc(env(safe-area-inset-bottom,0px) + 24px); background:var(--bg,#f2f2f7); color:var(--text); }
     .ck-ov .bd img{ display:block; width:100%; height:auto; border-radius:6px; box-shadow:0 4px 18px rgba(0,0,0,.2); margin:0 0 12px; background:#fff; }
-    .ck-rd{ flex:1; display:flex; flex-direction:column; justify-content:center; min-height:0; } .ck-rd #ckRd{ width:100%; }
+    .ck-vid{ flex:1; position:relative; overflow:hidden; background:#000; min-height:0; } .ck-vid video{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+    .ck-ret{ position:absolute; left:50%; top:42%; width:min(88%,380px); height:72px; transform:translate(-50%,-50%); border:3px solid #30d158; border-radius:14px; box-shadow:0 0 0 9999px rgba(0,0,0,.55); }
     .ck-bt{ padding:12px 16px calc(env(safe-area-inset-bottom,0px) + 16px); background:rgba(28,28,30,.96); text-align:center; }
     .ck-chip{ font-size:20px; font-weight:800; letter-spacing:.04em; min-height:28px; margin-bottom:6px; word-break:break-all; } .ck-chip.no{ font-size:14px; font-weight:600; opacity:.7; }
     .ck-hint{ font-size:13px; opacity:.75; margin-bottom:10px; }
@@ -124,7 +125,7 @@
       <div class="ck-ban"><span>FECHA: ${fechaHoy()}</span><span>TIENDA: ${TIENDA}</span></div>
       <div class="ck-c"><b class="ck-t">Condición de la batería</b><label class="ck-f">Porcentaje</label><input data-f="bat" inputmode="numeric" maxlength="3" value="${esc(D.bat)}" placeholder="Ej. 91"><p class="ck-nt">Sale en la fila 4 del checklist (mínimo 85%).</p></div>
       <div class="ck-c"><b class="ck-t">Equipo</b><div id="ckEq"></div></div>
-      <div class="ck-c"><b class="ck-t">Identificación</b>${scanRow("serie", "Número de serie", "Escribe o escanea")}${T.imei ? scanRow("imei1", "Número IMEI 1", "15 dígitos") + scanRow("imei2", "Número IMEI 2", "15 dígitos (si aplica)") : ""}</div>
+      <div class="ck-c"><b class="ck-t">Identificación</b>${scanRow("serie", "Número de serie", "Escribe o lee con la cámara")}${T.imei ? scanRow("imei1", "Número IMEI 1", "15 dígitos") + scanRow("imei2", "Número IMEI 2", "15 dígitos (si aplica)") : ""}</div>
       <div class="ck-c"><b class="ck-t">Cliente</b><label class="ck-f">Nombre del cliente</label><input data-f="nombre" value="${esc(D.nombre)}" placeholder="Nombre completo"><div class="ck-r"><div><label class="ck-f">Número cel</label><input data-f="cel" type="tel" inputmode="tel" value="${esc(D.cel)}" placeholder="10 dígitos"></div><div><label class="ck-f">RFC</label><input data-f="rfc" value="${esc(D.rfc)}" placeholder="RFC" autocapitalize="characters" autocomplete="off"></div></div></div>
       <div class="ck-c"><b class="ck-t">Firmas (opcional)</b><label class="ck-f">Gerente</label><div id="ckGer"></div><label class="ck-f">Asesor</label><input data-f="asesor" value="${esc(D.asesor)}" placeholder="Tu nombre">
         <label class="ck-f">Firma del asesor</label><canvas class="ck-sig" id="ckSig"></canvas><button type="button" class="ck-lnk" data-a="borrarfirma">Borrar firma</button></div>
@@ -190,31 +191,88 @@
     return w;
   };
 
-  /* ---------- escáner con recuadro ---------- */
-  let inst = null;
-  function pararCam() { const i = inst; inst = null; if (i) { try { i.stop().then(() => { try { i.clear(); } catch (_) {} }).catch(() => {}); } catch (_) {} } }
+  /* ---------- lector de texto con la cámara (OCR): el número de serie / IMEI son letras y números impresos, no códigos de barras ---------- */
+  const luhn = s => { let t = 0; for (let i = 0; i < s.length; i++) { let d = +s[s.length - 1 - i]; if (i % 2) { d *= 2; if (d > 9) d -= 9; } t += d; } return t % 10 === 0; };
+  const LIB = "libs/tesseract/";
+  let ocrP = null;
+  function cargaOcr() {
+    if (ocrP) return ocrP;
+    ocrP = new Promise((ok, bad) => { if (window.Tesseract) return ok(); const s = document.createElement("script"); s.src = LIB + "tesseract.min.js?v=1"; s.onload = ok; s.onerror = () => bad(new Error("lib")); document.head.appendChild(s); })
+      .then(() => { const abs = p => new URL(LIB + p, location.href).href; return Tesseract.createWorker("eng", 1, { workerPath: abs("worker.min.js"), corePath: abs(""), langPath: abs(""), gzip: true, workerBlobURL: true }); })
+      .catch(e => { ocrP = null; throw e; });
+    return ocrP;
+  }
+  /* limpia el recorte: escala de grises, invierte si es tema oscuro y estira el contraste */
+  function preparar(src, sx, sy, sw, sh) {
+    const k = Math.min(3, Math.max(1, 900 / sw)), cv = document.createElement("canvas"); cv.width = Math.round(sw * k); cv.height = Math.round(sh * k);
+    const c = cv.getContext("2d", { willReadFrequently: true }); c.imageSmoothingQuality = "high"; c.drawImage(src, sx, sy, sw, sh, 0, 0, cv.width, cv.height);
+    const im = c.getImageData(0, 0, cv.width, cv.height), d = im.data, n = d.length / 4, g = new Uint8Array(n); let sum = 0, mn = 255, mx = 0;
+    for (let i = 0; i < n; i++) { const v = (d[i * 4] * 77 + d[i * 4 + 1] * 150 + d[i * 4 + 2] * 29) >> 8; g[i] = v; sum += v; }
+    const inv = sum / n < 128, h = new Uint32Array(256); for (let i = 0; i < n; i++) { if (inv) g[i] = 255 - g[i]; h[g[i]]++; }
+    let a = 0; for (let v = 0; v < 256; v++) { a += h[v]; if (a >= n * .01) { mn = v; break; } } a = 0; for (let v = 255; v >= 0; v--) { a += h[v]; if (a >= n * .01) { mx = v; break; } }
+    const r = Math.max(30, mx - mn);
+    for (let i = 0; i < n; i++) { let v = Math.round((g[i] - mn) * 255 / r); v = v < 0 ? 0 : v > 255 ? 255 : v; d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; d[i * 4 + 3] = 255; }
+    c.putImageData(im, 0, 0); return cv;
+  }
+  /* del texto leído saca el mejor candidato para el campo */
+  function extraer(txt, imei) {
+    const t = String(txt || "").toUpperCase();
+    if (imei) {
+      const dig = t.replace(/[OQD]/g, "0").replace(/[IL|]/g, "1").replace(/S/g, "5").replace(/B/g, "8");
+      const toks = dig.split(/[^0-9]+/).filter(Boolean), all = toks.join("");
+      const m = (all.match(/\d{15}/g) || []).concat(toks.filter(x => x.length === 15)), ok = m.find(luhn) || m[0];
+      return { val: ok || "", ok: !!ok, crudo: all.slice(0, 20) };
+    }
+    const toks = t.split(/[^A-Z0-9]+/).filter(x => x.length >= 8 && x.length <= 14 && !/^\d{15}$/.test(x));
+    const pt = x => (/\d/.test(x) ? 2 : 0) + (/[A-Z]/.test(x) ? 2 : 0) + (x.length >= 10 && x.length <= 12 ? 3 : 0);
+    toks.sort((a, b) => pt(b) - pt(a));
+    return { val: toks[0] || "", ok: !!toks[0], crudo: t.replace(/[^A-Z0-9 ]+/g, " ").trim().slice(0, 24) };
+  }
+  window.__ck = { preparar, extraer, cargaOcr };
+
   function escanear(campo, input, alUsar) {
-    const esImei = /^imei/.test(campo), val = esImei ? VALID.imei : VALID.serie, nombre = esImei ? "IMEI" : "número de serie";
+    const imei = /^imei/.test(campo), nombre = imei ? "IMEI" : "número de serie";
     const ov = document.createElement("div"); ov.className = "ck-ov";
-    ov.innerHTML = `<div class="top"><b>Escanear ${nombre}</b><button type="button" data-x>Cancelar</button></div><div class="ck-rd"><div id="ckRd"></div></div>
-      <div class="ck-bt"><div class="ck-chip no" id="ckChip">Buscando código…</div><div class="ck-hint">Pon el código que quieres dentro del recuadro. Solo se lee lo que queda adentro.</div><button type="button" class="ck-use" id="ckUse" disabled>Usar este código</button></div>`;
+    ov.innerHTML = `<div class="top"><b>Leer ${nombre}</b><button type="button" data-x>Cancelar</button></div>
+      <div class="ck-vid" id="ckVid"><video playsinline muted autoplay></video><div class="ck-ret" id="ckRet"></div></div>
+      <div class="ck-bt"><div class="ck-chip no" id="ckChip">Abriendo cámara…</div><div class="ck-hint">Pon el recuadro sobre el ${nombre}. Verás lo que lee antes de capturar.</div><button type="button" class="ck-use" id="ckUse" disabled>Capturar</button></div>`;
     document.body.appendChild(ov);
-    let cand = "";
-    const chip = ov.querySelector("#ckChip"), use = ov.querySelector("#ckUse");
-    const cerrar = () => { pararCam(); ov.remove(); };
+    const vid = ov.querySelector("video"), box = ov.querySelector("#ckVid"), ret = ov.querySelector("#ckRet"), chip = ov.querySelector("#ckChip"), use = ov.querySelector("#ckUse");
+    let stream = null, worker = null, vivo = true, cand = "";
+    const cerrar = () => { vivo = false; try { stream && stream.getTracks().forEach(t => t.stop()); } catch (_) {} try { worker && worker.terminate(); } catch (_) {} ocrP = null; ov.remove(); };
     ov.querySelector("[data-x]").onclick = cerrar;
-    use.onclick = () => { if (!cand) return; alUsar(cand); if (input) input.value = cand; cerrar(); };
-    const lib = typeof loadScannerLib === "function" ? loadScannerLib() : Promise.reject(new Error("sin lector"));
-    lib.then(() => {
-      if (!ov.isConnected) return;
-      const W0 = Math.min(window.innerWidth - 40, 340);
-      inst = new Html5Qrcode("ckRd", { formatsToSupport: [Html5QrcodeSupportedFormats.CODE_128, Html5QrcodeSupportedFormats.CODE_39, Html5QrcodeSupportedFormats.ITF, Html5QrcodeSupportedFormats.EAN_13, Html5QrcodeSupportedFormats.UPC_A, Html5QrcodeSupportedFormats.QR_CODE], experimentalFeatures: { useBarCodeDetectorIfSupported: true }, verbose: false });
-      return inst.start({ facingMode: "environment" }, { fps: 12, qrbox: { width: W0, height: 110 } }, txt => {
-        const t = String(txt || "").trim().toUpperCase();
-        if (val(t)) { cand = t; chip.className = "ck-chip"; chip.textContent = t; use.disabled = false; if (navigator.vibrate) navigator.vibrate(30); }
-        else if (!cand) { chip.className = "ck-chip no"; chip.textContent = "Se ve " + t + " — no parece un " + nombre; }
-      }, () => {});
-    }).catch(() => { chip.textContent = "No se pudo abrir la cámara. Revisa los permisos o escribe el código a mano."; });
+    use.onclick = () => { if (!cand) return; alUsar(cand); if (input) input.value = cand; if (navigator.vibrate) navigator.vibrate(40); cerrar(); };
+    const msg = (t, cls) => { chip.textContent = t; chip.className = "ck-chip " + (cls || "no"); };
+
+    (async () => {
+      try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false }); }
+      catch (_) { msg("No se pudo abrir la cámara. Revisa el permiso o escribe el número a mano."); return; }
+      if (!vivo) { stream.getTracks().forEach(t => t.stop()); return; }
+      vid.srcObject = stream; try { await vid.play(); } catch (_) {}
+      msg("Cargando lector (la primera vez tarda unos segundos)…");
+      try { worker = await cargaOcr(); } catch (_) { msg("No se pudo cargar el lector. Escribe el número a mano."); return; }
+      if (!vivo) { try { worker.terminate(); } catch (_) {} return; }
+      await worker.setParameters({ tessedit_char_whitelist: imei ? "0123456789" : "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ", tessedit_pageseg_mode: "7", preserve_interword_spaces: "1" });
+      msg("Apunta al " + nombre + "…");
+      let ult = "", rep = 0;
+      while (vivo) {
+        try {
+          const cw = box.clientWidth, ch = box.clientHeight, vw = vid.videoWidth, vh = vid.videoHeight;
+          if (vw && cw) {
+            const s = Math.max(cw / vw, ch / vh), ox = (cw - vw * s) / 2, oy = (ch - vh * s) / 2, rc = ret.getBoundingClientRect(), bc = box.getBoundingClientRect();
+            const sx = Math.max(0, (rc.left - bc.left - ox) / s), sy = Math.max(0, (rc.top - bc.top - oy) / s), sw = Math.min(vw - sx, rc.width / s), sh = Math.min(vh - sy, rc.height / s);
+            const r = await worker.recognize(preparar(vid, sx, sy, sw, sh)); if (!vivo) break;
+            const e = extraer(r.data.text, imei);
+            if (e.ok) {
+              rep = e.val === ult ? rep + 1 : 1; ult = e.val; cand = e.val; use.disabled = false;
+              msg(e.val + (imei && !luhn(e.val) ? "  ⚠ revisa los dígitos" : ""), "");
+            } else if (!cand) msg(e.crudo ? "Leyendo: " + e.crudo : "Apunta al " + nombre + "…");
+            else if (e.crudo) msg(cand, "");
+          }
+        } catch (_) {}
+        await new Promise(r => setTimeout(r, 250));
+      }
+    })();
   }
 
   /* ---------- vista previa + compartir ---------- */
