@@ -519,6 +519,8 @@ function buildScreen(entry) {
     el.appendChild(buildQuoteResult(entry.tradeIn, entry.newModel, entry.newCapacity));
   } else if (entry.screen === "asesores") {
     el.appendChild(buildAsesores());
+  } else if (entry.screen === "cotizacion") {
+    el.appendChild(buildCotizacion());
   } else if (entry.screen === "limpieza") {
     el.appendChild(buildLimpieza());
   } else if (entry.screen === "limregistros") {

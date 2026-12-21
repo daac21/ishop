@@ -197,8 +197,10 @@ function buildAsesores() {
   limCss();
   const wrap = document.createElement("div"); wrap.className = "lim-wrap";
   wrap.innerHTML = `<div class="ase-hero"><h2>Asesores</h2></div>
-    <button type="button" class="ase-card" id="aseLim"><span class="ase-ic">🧹</span><span class="ase-tx"><b>Limpieza</b></span><i></i></button>`;
+    <button type="button" class="ase-card" id="aseLim"><span class="ase-ic">🧹</span><span class="ase-tx"><b>Limpieza</b></span><i></i></button>
+    <button type="button" class="ase-card ase-cot" id="aseCot"><span class="ase-ic">🧾</span><span class="ase-tx"><b>Cotizaciones</b></span><i></i></button>`;
   wrap.querySelector("#aseLim").addEventListener("click", () => navigate({ screen: "limpieza", title: "Limpieza" }));
+  wrap.querySelector("#aseCot").addEventListener("click", () => navigate({ screen: "cotizacion", title: "Cotizaciones" }));
   return wrap;
 }
 
@@ -493,6 +495,7 @@ function limCss() {
   .lim-x{ position:absolute; top:calc(env(safe-area-inset-top,0px) + 10px); right:12px; z-index:2; width:40px; height:40px; border:0; border-radius:50%; background:rgba(255,255,255,.2); color:#fff; font-size:20px; }
   .ase-hero{ margin:8px 2px 18px; } .ase-hero small{ font-size:12px; font-weight:800; letter-spacing:.22em; color:#8e5bd0; } .ase-hero h2{ margin:2px 0 4px; font-size:40px; font-weight:850; letter-spacing:-.035em; background:linear-gradient(120deg,#0a84ff,#12b5c9 55%,#2fcf8a); -webkit-background-clip:text; background-clip:text; color:transparent; } .ase-hero p{ margin:0; color:var(--text-secondary); font-size:15px; }
   .ase-card{ position:relative; display:flex; align-items:center; gap:14px; width:100%; text-align:left; padding:16px; border:0; border-radius:22px; color:#fff; font:inherit; background:linear-gradient(125deg,#0f5c6e,#168a9b 60%,#0d4a5a); box-shadow:0 12px 26px rgba(15,92,110,.32), inset 0 1px 0 rgba(255,255,255,.2); }
+  .ase-cot{ margin-top:12px; background:linear-gradient(125deg,#3b2a8c,#5b44d6 60%,#2f2272); box-shadow:0 12px 26px rgba(70,50,170,.32), inset 0 1px 0 rgba(255,255,255,.2); }
   .ase-card:active{ transform:scale(.985); } .ase-ic{ width:50px; height:50px; border-radius:15px; background:rgba(255,255,255,.18); display:grid; place-items:center; font-size:26px; } .ase-tx{ flex:1; display:flex; flex-direction:column; gap:2px; } .ase-tx b{ font-size:19px; } .ase-tx small{ font-size:13px; opacity:.85; }
   .ase-card i{ width:9px; height:9px; border-right:2px solid #fff; border-bottom:2px solid #fff; transform:rotate(-45deg); opacity:.7; }`;
   document.head.appendChild(s);

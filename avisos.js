@@ -258,6 +258,7 @@
     wrap.innerHTML = `<div class="ad-hero"><h2>Administración</h2><p>Accesos y ajustes para todo el equipo.</p></div>`;
     wrap.appendChild(dsRow({ icon: IC.users, jw: "blue", label: "Usuarios", sub: "Quién usa la app", onClick: abrirUsuarios2 }));
     wrap.appendChild(dsRow({ icon: IC.admin, jw: "green", label: "Contratos", sub: cfg().contratosOk === true ? "Desbloqueados: captura de datos y PDF" : "Bloqueados: solo fotos", onClick: abrirContratos }));
+    wrap.appendChild(dsRow({ icon: IC.users, jw: "violet", label: "Cotización", sub: cotGerentes().length ? cotGerentes().length + (cotGerentes().length === 1 ? " persona autoriza" : " personas autorizan") : "Quién autoriza las cotizaciones", onClick: abrirCotizacion }));
     wrap.appendChild(dsRow({ icon: IC.aviso, jw: "rose", label: "Aviso del día", sub: "Letrero general arriba del inicio · prender y apagar", onClick: abrirAvisoG }));
     wrap.appendChild(dsRow({ icon: IC.aviso, jw: "amber", label: "Avisos", sub: "Mensajes para el equipo (solo lectura)", onClick: abrirAvisosAdmin }));
     wrap.appendChild(dsRow({ icon: IC.bodega, jw: "amber", label: "Bodega", sub: "Contraseñas para entrar", onClick: () => navigate({ screen: "adminAcceso", target: "bodega", title: "Bodega" }) }));
@@ -1354,6 +1355,24 @@
       cfgSet({ avisoG: JSON.stringify({ txt: t, ts: Date.now(), dias: +du.value, on: on.checked }) }); pintarAvisoG(); estado();
       if (typeof window.ishopSyncToast === "function") window.ishopSyncToast(true, "✓ Aviso publicado");
     });
+  }
+
+  /* --- Administración → Cotización: lista de gerentes que aparecen en "Autorización" (Asesores → Cotizaciones) --- */
+  function cotGerentes() { try { const a = JSON.parse(cfg().cotAut || "[]"); return Array.isArray(a) ? a.map(x => String(x).trim()).filter(Boolean) : []; } catch (_) { return []; } }
+  function abrirCotizacion() {
+    const { body } = capa("Cotización", () => {});
+    const pinta = () => {
+      const l = cotGerentes();
+      body.innerHTML = `<div class="pr-c"><div class="pr-h"><div class="t"><b>Quién autoriza</b><small>Estos nombres salen como lista en Asesores → Cotizaciones → Autorización.</small></div></div>
+        <div id="ctLista">${l.length ? l.map((n, i) => `<div class="tg"><span class="t"><b></b></span><button type="button" data-q="${i}" style="border:0;background:rgba(255,59,48,.14);color:#ff3b30;border-radius:10px;font:inherit;font-weight:700;padding:8px 12px">Quitar</button></div>`).join("") : `<p class="av-empty" style="padding:8px">Aún no hay nombres.</p>`}</div>
+        <label class="av-f">Agregar</label><input class="pr-in" id="ctNom" maxlength="60" placeholder="Nombre completo del gerente">
+        <div class="pr-bt"><button type="button" class="go" id="ctAdd">Agregar a la lista</button></div></div>
+        <p class="ad-note">Se guarda para todos los teléfonos. Si la lista queda vacía, en Cotizaciones se escribe el nombre a mano.</p>`;
+      body.querySelectorAll("#ctLista .t b").forEach((b, i) => { b.textContent = l[i]; });
+      body.querySelectorAll("[data-q]").forEach(b => b.addEventListener("click", () => { const n = cotGerentes(); n.splice(+b.dataset.q, 1); cfgSet({ cotAut: JSON.stringify(n) }); pinta(); }));
+      body.querySelector("#ctAdd").addEventListener("click", () => { const v = body.querySelector("#ctNom").value.trim().replace(/\s+/g, " "); if (!v) return; const n = cotGerentes(); if (n.some(x => x.toLowerCase() === v.toLowerCase())) { alert("Ese nombre ya está en la lista."); return; } n.push(v); cfgSet({ cotAut: JSON.stringify(n) }); pinta(); });
+    };
+    pinta();
   }
 
   /* --- Administración → Contratos: desbloquear la captura de datos y los PDF en todos los teléfonos --- */
