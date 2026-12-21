@@ -198,7 +198,9 @@ function buildAsesores() {
   const wrap = document.createElement("div"); wrap.className = "lim-wrap";
   wrap.innerHTML = `<div class="ase-hero"><h2>Asesores</h2></div>
     <button type="button" class="ase-card" id="aseLim"><span class="ase-ic">🧹</span><span class="ase-tx"><b>Limpieza</b></span><i></i></button>
-    <button type="button" class="ase-card ase-cot" id="aseCot"><span class="ase-ic">🧾</span><span class="ase-tx"><b>Cotizaciones</b></span><i></i></button>`;
+    <button type="button" class="ase-card ase-cot" id="aseCot"><span class="ase-ic">🧾</span><span class="ase-tx"><b>Cotizaciones</b></span><i></i></button>
+    <button type="button" class="ase-card" id="aseAsi"><span class="ase-ic">✨</span><span class="ase-tx"><b>Asistente iShop</b></span><i></i></button>`;
+  wrap.querySelector("#aseAsi").addEventListener("click", () => navigate({ screen: "asistente", title: "Asistente iShop" }));
   wrap.querySelector("#aseLim").addEventListener("click", () => navigate({ screen: "limpieza", title: "Limpieza" }));
   wrap.querySelector("#aseCot").addEventListener("click", () => navigate({ screen: "cotizacion", title: "Cotizaciones" }));
   return wrap;
