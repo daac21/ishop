@@ -1,6 +1,6 @@
 /* =====================================================================
    CHECKLIST DE RECOMPRA TRADE IN — Asesores → Checklist (iPhone · Mac · Watch · iPad)
-   · Equipo: se elige del catálogo de Existencias (datos/escaner.json): modelo, capacidad y color.
+   · Equipo: se elige de los modelos de Trade In (datos/tradein.json) de ese tipo: modelo, capacidad, etc.
    · Serie / IMEI 1 / IMEI 2: se escriben o se escanean con la cámara (recuadro de lectura + botón "Usar este código").
    · Genera un PDF tamaño carta. El borrador queda guardado en el teléfono. No usa Firebase.
    ===================================================================== */
@@ -9,13 +9,13 @@
   const KEY = "ishop_ck_v1", TIENDA = "ISHOP MORELIA", SC = 2.5, W = 1320, H = 1708;
   const BAT = "4) CONDICION DE BATERIA 85%", TECH = "DIAGNOSTICO TECHPEOPLE", EST = "1) CONDICIÓN ESTETICA", PANT = "ESTADO DE LA PANTALLA";
   const TIPOS = {
-    iphone: { t: "iPhone", ic: "📱", sec: "iPhone", g: "linear-gradient(125deg,#0a84ff,#5e5ce6)", imei: true,
+    iphone: { t: "iPhone", ic: "📱", td: "iPhone", etq: ["Modelo", "Almacenamiento"], g: "linear-gradient(125deg,#0a84ff,#5e5ce6)", imei: true,
       items: [EST, "2) ESTADO DE LA CAMARA", "3) " + PANT, BAT, "5) " + TECH, "6) SIN BLOQUEO DE COMPAÑIA TELEFONICA", "7) RESTAURACIÓN DEL EQUIPO\nSIN REPORTE DE ROBO Y SIN APPLE ID", "8) EQUIPO CON APPLE ID DE TIENDA"] },
-    mac: { t: "Mac", ic: "💻", sec: "Mac", g: "linear-gradient(125deg,#30b0c7,#0a84ff)",
+    mac: { t: "Mac", ic: "💻", td: "Mac", etq: ["Modelo", "Almacenamiento", "Memoria"], g: "linear-gradient(125deg,#30b0c7,#0a84ff)",
       items: [EST, "2) ESTADO DE LA CAMARA", "3) " + PANT, BAT, "5) CARGADOR Y CABLE", "6) " + TECH, "7) RESTAURACIÓN DEL EQUIPO\nSIN APPLE ID", "8) EQUIPO CON APPLE ID DE TIENDA"] },
-    watch: { t: "Watch", ic: "⌚", sec: "Watch", g: "linear-gradient(125deg,#ff375f,#ff9f0a)",
+    watch: { t: "Watch", ic: "⌚", td: "Apple Watch", etq: ["Modelo", "Tamaño", "Material"], g: "linear-gradient(125deg,#ff375f,#ff9f0a)",
       items: [EST, "2) ESTADO DIGITAL CROWN Y BOTON", "3) ESTADO DE LA PANTALLA Y SENSORES", BAT, "5) " + TECH, "6) RESTAURACIÓN DEL EQUIPO SIN APPLE ID", "7) ENLACE CON APPLE ID DE TIENDA"] },
-    ipad: { t: "iPad", ic: "▭", sec: "iPad", g: "linear-gradient(125deg,#8e5bd0,#5e5ce6)",
+    ipad: { t: "iPad", ic: "▭", td: "iPad", etq: ["Modelo", "Almacenamiento"], g: "linear-gradient(125deg,#8e5bd0,#5e5ce6)",
       items: [EST, "2) ESTADO DE LA CAMARA", "3) " + PANT, BAT, "5) " + TECH, "6) RESTAURACIÓN DEL EQUIPO SIN APPLE ID", "7) EQUIPO CON APPLE ID DE TIENDA"] },
   };
   const ORDEN = ["iphone", "mac", "watch", "ipad"];
@@ -32,24 +32,27 @@
     serie: c => /^[A-Z0-9]{8,14}$/i.test(c) && !/^\d{15}$/.test(c),
     imei: c => /^\d{15}$/.test(c),
   };
-  const capTxt = c => { c = String(c || "").trim(); if (!c) return ""; try { return typeof exCap === "function" ? exCap(c) : c; } catch (_) { return c; } };
-
-  /* ---------- catálogo ---------- */
-  function catalogo(sec) {
-    const out = {}; let c = {};
-    try { c = typeof exCatalogo === "function" ? exCatalogo() : {}; } catch (_) {}
-    Object.keys(c).forEach(upc => {
-      const e = c[upc]; if (!e || !e.modelo || (e.seccion || "Otros") !== sec || /^caja\b/i.test(e.modelo)) return;
-      const m = (out[e.modelo] = out[e.modelo] || { caps: [], colores: [] });
-      const cap = String(e.capacidad || "").trim(), col = String(e.color || "").trim();
-      if (cap && !/^n\/?a$/i.test(cap) && !m.caps.includes(cap)) m.caps.push(cap); if (col && !m.colores.includes(col)) m.colores.push(col);
-    });
-    Object.keys(out).forEach(k => { const m = out[k]; try { if (typeof exCapNum === "function") m.caps.sort((a, b) => exCapNum(a) - exCapNum(b)); } catch (_) {} });
+  
+  /* ---------- modelos de Trade In (datos/tradein.json): modelo → capacidad → … hasta llegar a los precios ---------- */
+  const limpia = k => String(k).replace(/[\u00a0\u200b-\u200f\u2060\ufeff]/g, " ").replace(/\s+/g, " ").trim();
+  const esPrecio = o => o && typeof o === "object" && ("ÓPTIMO" in o || "BATERÍA" in o || "PANTALLA" in o || "B Y P" in o);
+  function nodoTrade(t) {
+    let td = null; try { td = typeof TRADEIN_DATA !== "undefined" ? TRADEIN_DATA : null; } catch (_) {}
+    if (!td) return null; const want = t.td.toLowerCase();
+    const k = Object.keys(td).find(x => limpia(x).toLowerCase() === want); return k ? td[k] : null;
+  }
+  /* niveles que se pueden elegir a partir de lo ya elegido (lv): [{etq, opciones[]}] */
+  function niveles(t, lv) {
+    const out = []; let n = nodoTrade(t);
+    for (let i = 0; i < t.etq.length && n && typeof n === "object" && !esPrecio(n); i++) {
+      const ks = Object.keys(n); if (!ks.length) break;
+      out.push({ etq: t.etq[i], ks }); if (!lv[i] || !(lv[i] in n)) break; n = n[lv[i]];
+    }
     return out;
   }
 
   /* ---------- estado (un borrador por tipo) ---------- */
-  const vacio = () => ({ otro: 0, modelo: "", cap: "", color: "", eq: "", serie: "", imei1: "", imei2: "", nombre: "", cel: "", rfc: "", bat: "", gerente: "", asesor: "", asEd: 0, firma: "" });
+  const vacio = () => ({ otro: 0, lv: [], eq: "", serie: "", imei1: "", imei2: "", nombre: "", cel: "", rfc: "", bat: "", gerente: "", asesor: "", asEd: 0, firma: "" });
   const leer = t => { const D = Object.assign(vacio(), (jget(KEY, {}) || {})[t] || {}); if (!D.asEd) D.asesor = miNombre(); return D; };
   const guardar = (t, D) => { const a = jget(KEY, {}) || {}; a[t] = D; jset(KEY, a); };
 
@@ -101,18 +104,20 @@
   /* ---------- formulario ---------- */
   window.buildChecklistForm = function (tipo) {
     css(); tipo = TIPOS[tipo] ? tipo : "iphone"; const T = TIPOS[tipo];
-    let D = leer(tipo), CAT = catalogo(T.sec);
+    let D = leer(tipo);
     const w = document.createElement("div"); w.className = "ck-w";
     const opts = (arr, sel, vacio) => (vacio != null ? `<option value="">${esc(vacio)}</option>` : "") + arr.map(v => `<option value="${esc(v)}"${v === sel ? " selected" : ""}>${esc(v)}</option>`).join("");
     const sv = () => guardar(tipo, D);
-    const equipoTxt = () => D.otro ? D.eq.trim() : [D.modelo, capTxt(D.cap), D.color].filter(Boolean).join(" · ");
+    const equipoTxt = () => D.otro ? D.eq.trim() : (D.lv || []).filter(Boolean).map(limpia).join(" · ");
 
     function pintaEquipo() {
-      const modelos = Object.keys(CAT), m = CAT[D.modelo];
-      w.querySelector("#ckEq").innerHTML = D.otro
-        ? `<label class="ck-f">Equipo</label><input data-f="eq" value="${esc(D.eq)}" placeholder="Modelo, capacidad y color"><button type="button" class="ck-lnk" data-a="cat">← Elegir de la lista</button>`
-        : `<label class="ck-f">Modelo</label><select data-f="modelo"><option value="__otro">✎ Escribirlo a mano</option>${opts(modelos, D.modelo, "Elige el modelo")}</select>`
-          + (m ? `<div class="ck-r"><div><label class="ck-f">Almacenamiento</label><select data-f="cap">${opts(m.caps, D.cap, m.caps.length ? null : "—")}</select></div><div><label class="ck-f">Color</label><select data-f="color">${opts(m.colores, D.color, m.colores.length ? null : "—")}</select></div></div>` : "");
+      const box = w.querySelector("#ckEq"); if (!Array.isArray(D.lv)) D.lv = [];
+      if (D.otro) { box.innerHTML = `<label class="ck-f">Equipo</label><input data-f="eq" value="${esc(D.eq)}" placeholder="Modelo y capacidad"><button type="button" class="ck-lnk" data-a="cat">← Elegir de la lista de Trade In</button>`; return; }
+      const nv = niveles(T, D.lv), selects = nv.map((n, i) => {
+        const o = n.ks.map(k => `<option value="${esc(k)}"${k === D.lv[i] ? " selected" : ""}>${esc(limpia(k))}</option>`).join("");
+        return `<label class="ck-f">${esc(n.etq)}</label><select data-lv="${i}">${i === 0 ? `<option value="__otro">✎ Escribirlo a mano</option>` : ""}<option value=""${D.lv[i] ? "" : " selected"}>Elige…</option>${o}</select>`;
+      }).join("");
+      box.innerHTML = selects || `<p class="ck-nt">Cargando los modelos de Trade In…</p><button type="button" class="ck-lnk" data-a="otro">✎ Escribirlo a mano</button>`;
     }
     function pintaGer() {
       const g = gerentes(); w.querySelector("#ckGer").innerHTML = g.length
@@ -160,22 +165,24 @@
       D[f] = el.value; if (f === "asesor") D.asEd = 1; sv();
     });
     w.addEventListener("change", e => {
+      const lvEl = e.target.closest("select[data-lv]");
+      if (lvEl) { const i = +lvEl.dataset.lv; if (lvEl.value === "__otro") { D.otro = 1; D.eq = equipoTxt(); } else { D.lv = D.lv.slice(0, i); if (lvEl.value) D.lv[i] = lvEl.value; } pintaEquipo(); sv(); return; }
       const el = e.target.closest("select[data-f]"); if (!el) return; const f = el.dataset.f;
-      if (f === "modelo") { if (el.value === "__otro") { D.otro = 1; D.eq = equipoTxt(); } else { D.modelo = el.value; const m = CAT[D.modelo]; D.cap = m && m.caps[0] || ""; D.color = m && m.colores[0] || ""; } pintaEquipo(); }
-      else if (f === "cap" || f === "color") D[f] = el.value; else if (f === "gerente") D.gerente = el.value;
+      if (f === "gerente") D.gerente = el.value;
       sv();
     });
     w.addEventListener("click", e => {
       const sc = e.target.closest("[data-sc]"); if (sc) { escanear(sc.dataset.sc, w.querySelector(`[data-f="${sc.dataset.sc}"]`), v => { D[sc.dataset.sc] = v; sv(); }); return; }
       const b = e.target.closest("[data-a]"); if (!b) return; const a = b.dataset.a;
       if (a === "cat") { D.otro = 0; D.eq = ""; pintaEquipo(); sv(); }
+      else if (a === "otro") { D.otro = 1; D.eq = ""; pintaEquipo(); sv(); }
       else if (a === "borrarfirma") { if (w._borrar) w._borrar(); }
       else if (a === "limpiar") { if (confirm("¿Borrar todo lo capturado en este checklist?")) { guardar(tipo, vacio()); w.replaceWith(window.buildChecklistForm(tipo)); window.scrollTo(0, 0); } }
       else if (a === "pdf") generar(b);
     });
     const onCfg = () => { if (w.isConnected) pintaGer(); else window.removeEventListener("ishop-config", onCfg); };
     window.addEventListener("ishop-config", onCfg);
-    if (typeof dataReady !== "undefined" && dataReady && dataReady.then) dataReady.then(() => { if (!w.isConnected) return; CAT = catalogo(T.sec); const ae = document.activeElement; if (!(ae && w.contains(ae) && ae.tagName === "SELECT")) pintaEquipo(); });
+    if (typeof dataReady !== "undefined" && dataReady && dataReady.then) dataReady.then(() => { if (!w.isConnected) return; const ae = document.activeElement; if (!(ae && w.contains(ae) && ae.tagName === "SELECT")) pintaEquipo(); });
 
     async function generar(btn) {
       if (!equipoTxt()) { alert("Elige o escribe el equipo."); return; }
