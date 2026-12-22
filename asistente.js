@@ -6,6 +6,14 @@ const ASI_PEN = {
   2: ["Apple Pencil (2.ª gen.)", "Presión, inclinación y doble toque. Carga inalámbrica pegado al iPad."],
   1: ["Apple Pencil (1.ª gen.)", "Presión e inclinación. Conector Lightning."]
 };
+/* Listas como en support.apple.com/es-us/108937 */
+const ASI_PRO13 = "iPad Pro 13″ (M4 y M5)", ASI_PRO11 = "iPad Pro 11″ (M4 y M5)", ASI_A13 = "iPad Air 13″ (M2, M3 y M4)", ASI_A11 = "iPad Air 11″ (M2, M3 y M4)";
+const ASI_COMP = {
+  P: [ASI_PRO13, ASI_PRO11, ASI_A13, ASI_A11, "iPad mini (A17 Pro y A20 Pro)"],
+  U: [ASI_PRO13, ASI_PRO11, "iPad Pro 11″ (1.ª a 4.ª gen.)", "iPad Pro 12.9″ (3.ª a 6.ª gen.)", ASI_A13, ASI_A11, "iPad Air (4.ª y 5.ª gen.)", "iPad (A16)", "iPad (10.ª gen.)", "iPad mini (A17 Pro y A20 Pro)", "iPad mini (6.ª gen.)", "iPhone Duo"],
+  2: ["iPad Pro 12.9″ (3.ª a 6.ª gen.)", "iPad Pro 11″ (1.ª a 4.ª gen.)", "iPad Air (4.ª y 5.ª gen.)", "iPad mini (6.ª gen.)"],
+  1: ["iPad (A16) *", "iPad (10.ª gen.) *", "iPad (6.ª a 9.ª gen.)", "iPad Air (3.ª gen.)", "iPad mini (5.ª gen.)", "iPad Pro 12.9″ (1.ª y 2.ª gen.)", "iPad Pro 10.5″", "iPad Pro 9.7″"]
+};
 /* n nombre, f familia, s tamaño, g chip o generación, p lápices */
 const M = (n, f, s, g, p, x) => ({ n, f, s, g: g.split(" "), p: p.split(""), ...x });
 const ASI_PRO = { auth: "Face ID", cap: "256 GB, 512 GB, 1 TB, 2 TB", puerto: "USB-C con Thunderbolt / USB 4", tec: "Magic Keyboard para iPad Pro", ia: "Sí", para: "Profesionales: diseño, ilustración y video. ProMotion y la mejor pantalla." };
@@ -33,9 +41,11 @@ const asiNorm = t => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g
 
 function asiResponder(texto) {
   let q = asiNorm(texto), pen = null;
-  q = q.replace(/pencil pro|lapiz pro/g, () => (pen = "P", " lapiz "));
-  q = q.replace(/(pencil|lapiz)? ?(de )?(1|primera|2|segunda)(\.?[ªa])? ?gen(eracion)?(?= |$|\?)/g, (m, l, d, n) => l ? (pen = /1|pri/.test(n) ? "1" : "2", " lapiz ") : m);
-  if (!pen && /(pencil|lapiz).*usb|usb.?c.*(pencil|lapiz)/.test(q)) pen = "U";
+  q = q.replace(/\b(pensil|pencill|penci|pencel|pen cil|lapices|lapiz)\b/g, "pencil").replace(/aipad|i pad|ipads/g, "ipad").replace(/tipo ?c\b|type ?c\b|usb ?-? ?c\b|\busb\b/g, "usbc");
+  q = q.replace(/pencil pro/g, () => (pen = "P", " pencil "));
+  q = q.replace(/pencil (1|2)\b/g, (m, n) => (pen = n, " pencil "));
+  q = q.replace(/(pencil|lapiz)? ?(de )?(1|primera|2|segunda)(\.?[ªa])? ?gen(eracion)?(?= |$|\?)/g, (m, l, d, n) => l ? (pen = /1|pri/.test(n) ? "1" : "2", " pencil ") : m);
+  if (!pen && /pencil.*usbc|usbc.*pencil|^\W*usbc\W*$/.test(q)) pen = "U";
   const gens = [];
   q = q.replace(/(\d+)\s*\.?\s*(?:ª|a|va|ma|na|ta|da|ra)?\s*gen\w*/g, (m, n) => (gens.push(n + "g"), " "));
   q = q.replace(/(mini|air)\s+([1-8])\b/g, (m, f, n) => (gens.push(n + "g"), f));
@@ -44,7 +54,7 @@ function asiResponder(texto) {
   const size = (q.match(/\b(12\.9|10\.5|9\.7|13|11)\b/) || [])[1];
   const fams = ["pro", "air", "mini"].filter(f => new RegExp("\\b" + f + "\\b").test(q.replace(/a\d+ pro/g, "")));
   if (/ipad (normal|basico|base)/.test(q)) fams.push("ipad");
-  const cubo = /cubo|cargador|adaptador de corriente|macbook|iphone|watch/.test(q);
+  const cubo = !/pencil/.test(q) && /cubo|cargador|adaptador de corriente|macbook|iphone|watch/.test(q);
   if (cubo) return { t: "Todavía no tengo ese tema", d: "Por ahora solo sé de iPad y Apple Pencil." };
 
   if (/program|\bapps?\b|instal|windows|office|\bapk\b|\bexe\b/.test(q)) return { t: "Qué se puede instalar en un iPad", li: [
@@ -57,11 +67,11 @@ function asiResponder(texto) {
   const pidio = fams.length || gens.length || size;
 
   if (!pidio) {
+    if (pen) return { t: "Compatibilidad", pencils: [pen] };
     const usos = [[/dibuj|disen|ilustr|arquitect|video|editar|fotograf/, [0, 1, 2]], [/univers|estudi|trabaj|oficina/, [3, 2]], [/nino|hijo|casa|pelicula|serie|economic|barato/, [4]], [/viaj|leer|lectura|portatil|chico|pequeno/, [5]]];
     const u = usos.find(x => x[0].test(q));
     if (u) return { t: "Te recomiendo", cards: u[1].map(i => ASI_ACT[i]), detalle: true };
-    if (pen) return { t: "iPad compatibles con " + ASI_PEN[pen][0], d: ASI_PEN[pen][1], li: todos.filter(m => m.p.includes(pen)).map(m => m.n) };
-    if (/pencil|lapiz/.test(q)) return { t: "Los Apple Pencil", li: Object.values(ASI_PEN).map(p => p[0] + ": " + p[1]) };
+    if (/pencil|compatib/.test(q)) return { t: "Compatibilidad del Apple Pencil", pencils: ["P", "U", "2", "1"] };
     if (/diferencia|compar|todos|modelos|ipad/.test(q)) return { t: "iPad actuales", cards: ASI_ACT, detalle: true };
     return { t: "No entendí la pregunta", d: "Escribe el modelo (por ejemplo «Air M4 11») o el uso («para dibujar»)." };
   }
@@ -72,7 +82,7 @@ function asiResponder(texto) {
     const si = r.filter(m => m.p.includes(pen));
     return { t: (si.length === r.length ? "Sí es compatible: " : si.length ? "Depende del modelo: " : "No es compatible: ") + ASI_PEN[pen][0], cards: r };
   }
-  return { t: r.length > 1 ? "Comparativa" : r[0].n, cards: r, detalle: !/pencil|lapiz/.test(q) };
+  return { t: r.length > 1 ? "Comparativa" : r[0].n, cards: r, detalle: !/pencil|compatib/.test(q) };
 }
 
 function asiHtml(a) {
@@ -80,7 +90,7 @@ function asiHtml(a) {
   const card = m => `<div class="as-m"><h4>${m.n}</h4>
     ${m.p.map(c => `<div class="as-p"><b>${ASI_PEN[c][0]}</b><small>${ASI_PEN[c][1]}${c === "1" && m.p.includes("U") ? " Requiere adaptador de USB-C a Apple Pencil." : ""}</small></div>`).join("")}
     ${a.detalle && m.chip ? fila("Para quién", m.para) + fila("Chip", m.chip) + fila("Pantalla", m.pant) + fila("Peso (Wi-Fi)", m.peso) + fila("Capacidad", m.cap) + fila("Acceso", m.auth) + fila("Puerto", m.puerto) + fila("Teclado", m.tec) + fila("Apple Intelligence", m.ia) : ""}</div>`;
-  return `<h3>${a.t}</h3>${a.d ? `<p>${a.d}</p>` : ""}${a.li ? `<ul>${a.li.map(x => `<li>${x}</li>`).join("")}</ul>` : ""}${(a.cards || []).map(card).join("")}`;
+  return `<h3>${a.t}</h3>${a.d ? `<p>${a.d}</p>` : ""}${a.li ? `<ul>${a.li.map(x => `<li>${x}</li>`).join("")}</ul>` : ""}${(a.cards || []).map(card).join("")}${(a.pencils || []).map(c => `<div class="as-m"><h4>${ASI_PEN[c][0]}</h4><small>${ASI_PEN[c][1]}</small><ul>${ASI_COMP[c].map(x => `<li>${x}</li>`).join("")}</ul>${c === "1" ? "<small>* Requiere el adaptador de USB-C a Apple Pencil.</small>" : ""}</div>`).join("")}`;
 }
 
 function buildAsistente() {
@@ -100,15 +110,13 @@ function buildAsistente() {
   .as-f{display:flex;justify-content:space-between;gap:14px;padding:8px 0;border-top:1px solid color-mix(in srgb,var(--text) 10%,transparent);font-size:14px}.as-f span{color:var(--text-secondary);flex:none}.as-f b{text-align:right;font-weight:500}
   .as-n{font-size:12px;color:var(--text-secondary);margin-top:24px}</style>`);
   const w = document.createElement("div"); w.className = "as-w";
-  w.innerHTML = `<div class="as-hero"><h2>Asistente iShop</h2><p>Pregunta sobre iPad y Apple Pencil</p><div class="as-in"><input type="text" placeholder="Pencil para iPad A16" aria-label="Tu pregunta" enterkeyhint="search"><button type="button">Preguntar</button></div></div>
-    <div class="as-ch">${["Pencil para iPad A16", "Diferencia Air y Pro 11", "iPad para dibujar", "iPad compatibles con Pencil Pro", "¿Qué apps se pueden instalar?"].map(t => `<button type="button">${t}</button>`).join("")}</div>
+  w.innerHTML = `<div class="as-hero"><h2>Asistente iShop</h2><p>Pregunta sobre iPad y Apple Pencil</p><div class="as-in"><input type="text" placeholder="Ej. Pencil tipo C" aria-label="Tu pregunta" enterkeyhint="search"><button type="button">Preguntar</button></div></div>
+    <div class="as-ch">${["Apple Pencil Pro", "Apple Pencil USB-C", "Pencil 1.ª generación", "Pencil 2.ª generación", "Compatibilidad de Pencil", "Pencil para iPad A16", "Diferencia Air y Pro 11", "iPad para dibujar", "¿Qué apps se pueden instalar?"].map(t => `<button type="button">${t}</button>`).join("")}</div>
     <div aria-live="polite"></div><p class="as-n">Datos de iPad tomados de apple.com/mx el 19 de diciembre de 2026. No incluye precios.</p>`;
   const inp = w.querySelector("input"), log = w.querySelector("[aria-live]");
-  const preguntar = t => {
-    if (!(t = t.trim())) return;
-    const b = document.createElement("div"); b.innerHTML = `<div class="as-q"></div><div class="as-a">${asiHtml(asiResponder(t))}</div>`;
-    b.firstChild.textContent = t; log.prepend(b); inp.value = ""; inp.blur();
-  };
+  const mostrar = t => { log.innerHTML = t.trim().length > 1 ? `<div class="as-a">${asiHtml(asiResponder(t))}</div>` : ""; };
+  const preguntar = t => { inp.value = t; mostrar(t); inp.blur(); };
+  inp.oninput = () => mostrar(inp.value);
   w.querySelector(".as-in button").onclick = () => preguntar(inp.value);
   inp.onkeydown = e => { if (e.key === "Enter") preguntar(inp.value); };
   w.querySelectorAll(".as-ch button").forEach(b => b.onclick = () => preguntar(b.textContent));

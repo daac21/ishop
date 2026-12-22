@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="theme-color" content="#f5f5f7">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="iShop Tools">
+<title>iShop Tools</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="games/games.css">
+<script src="extras.js?v=8"></script>
+</head>
+<body>
+
+<div id="app">
+
+  <!-- Barra superior -->
+  <header id="topbar">
+    <button id="backBtn" class="nav-btn" aria-label="Regresar" hidden>
+      <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <h1 id="screenTitle">iShop Tools</h1>
+    <button id="homeBtn" class="nav-btn" aria-label="Inicio" hidden>
+      <svg viewBox="0 0 24 24"><path d="M4 11.5 12 4l8 7.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 10v9h5v-5h2v5h5v-9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+  </header>
+
+  <!-- Contenedor de pantallas -->
+  <main id="screens"></main>
+
+</div>
+
+<script src="games/minesweeper.js"></script>
+<script src="games/snake.js"></script>
+<script src="games/tetris.js"></script>
+<script src="games/dino.js"></script>
+<script src="datos/lector_pantalla.js?v=1"></script>
+<script src="lectorpantalla.js?v=1"></script>
+<script src="bodega.js?v=29"></script>
+<script src="existencias.js?v=25"></script>
+<script src="limpieza.js?v=19"></script>
+<script src="avisos.js?v=18"></script>
+<script src="especialistas.js?v=5"></script>
+<script src="cotizacion.js?v=2"></script>
+<script src="checklist.js?v=3"></script>
+<script src="record.js?v=15"></script>
+<script src="buybackremoto.js?v=3"></script>
+<script src="asistente.js?v=1"></script>
+<script src="app.js?v=15"></script>
+<script src="posada.js?v=2"></script>
+<script type="module" src="sync.js?v=12"></script>
+</body>
+</html>

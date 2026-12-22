@@ -519,6 +519,8 @@ function buildScreen(entry) {
     el.appendChild(buildQuoteResult(entry.tradeIn, entry.newModel, entry.newCapacity));
   } else if (entry.screen === "asesores") {
     el.appendChild(buildAsesores());
+  } else if (entry.screen === "asistente") {
+    el.appendChild(buildAsistente());
   } else if (entry.screen === "checklist") {
     el.appendChild(buildChecklistMenu());
   } else if (entry.screen === "checklistForm") {
