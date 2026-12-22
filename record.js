@@ -108,6 +108,26 @@
   .rc-tile.has{ min-height:76px; }
   .rc-tile.pop{ animation:rcPop .22s ease; }
   @keyframes rcPop{ 0%{ transform:scale(.94); } 60%{ transform:scale(1.03); } 100%{ transform:scale(1); } }
+  .rc-com{ margin:0 0 10px; border-radius:16px; border:1px solid var(--border); background:var(--surface); overflow:hidden; }
+  .rc-comhead{ display:flex; justify-content:space-between; align-items:center; width:100%; padding:12px 14px; border:none; background:none; color:var(--text); font:inherit; font-size:16px; font-weight:700; text-align:left; }
+  .rc-comhead small{ display:block; font-size:12px; font-weight:500; color:var(--text-secondary); }
+  .rc-comhead b{ text-align:right; font-size:22px; color:#1fa86a; }
+  .rc-combody{ padding:0 12px 10px; }
+  .rc-combody p{ margin:8px 0 0; font-size:12px; color:var(--text-secondary); }
+  .rc-seg{ display:flex; gap:6px; margin-bottom:8px; }
+  .rc-seg button{ flex:1; padding:8px 0; border-radius:10px; border:1px solid var(--border); background:none; color:var(--text-secondary); font:inherit; font-size:13px; }
+  .rc-seg button.on{ background:#1fa86a; border-color:transparent; color:#fff; font-weight:700; }
+  .rc-comtot{ text-align:center; margin:4px 0 8px; } .rc-comtot small{ display:block; color:var(--text-secondary); font-size:12px; } .rc-comtot b{ font-size:32px; }
+  .rc-lin{ display:flex; align-items:center; gap:8px; padding:7px 0; border-top:1px solid var(--border); font-size:14px; }
+  .rc-lin span{ flex:1; min-width:0; } .rc-lin span small{ display:block; font-size:11px; color:var(--text-secondary); }
+  .rc-lin select{ max-width:46%; font:inherit; font-size:16px; padding:4px; border-radius:8px; border:1px solid var(--border); background:var(--surface); color:var(--text); }
+  .rc-marcas{ margin:0 0 9px; } .rc-marcas:empty{ display:none; }
+  .rc-marcas small{ display:block; font-size:12px; color:var(--text-secondary); margin:0 2px 6px; }
+  .rc-marcas>div{ display:flex; flex-wrap:wrap; gap:6px; }
+  .rc-marca{ display:flex; border-radius:12px; overflow:hidden; border:1px solid rgba(31,168,106,.5); }
+  .rc-marca button{ border:none; background:none; color:var(--text); font:inherit; font-size:13px; font-weight:600; padding:9px 11px; }
+  .rc-marca.has{ background:#1fa86a; } .rc-marca.has button{ color:#fff; }
+  .rc-marca button+button{ background:rgba(0,0,0,.25); font-size:18px; padding:4px 12px; }
   .rc-undobar{ position:sticky; bottom:calc(var(--safe-bottom) + 8px); margin-top:18px; z-index:5; }
   .rc-undo{ width:100%; padding:16px; border-radius:18px; border:none; font:inherit; font-size:16px; font-weight:750; color:#fff;
     background:linear-gradient(135deg,#ff9f0a,#ff3b30); box-shadow:0 10px 24px rgba(255,59,48,.38), inset 0 1px 0 rgba(255,255,255,.3); }
@@ -118,13 +138,76 @@
   st.textContent = css;
   document.head.appendChild(st);
 
+  /* =====================================================================
+     Mis comisiones — estimado con las tablas iShop de asesores (mar-2026).
+     SOLO LEE lo anotado en Récord. Las marcas de accesorio iPhone y los modelos se guardan aparte:
+     no dan puntos, no se suben y no cambian nada del récord.
+     ===================================================================== */
+  const COMKEY = "ishop_comision_v1";
+  const MARCAS = [["case", "Funda, cubo u otro", 30], ["mica", "Mica", 30], ["airacc", "Acc. AirPods", 30]];
+  const uno = v => [["", v]];
+  const AC_AUDIO = [["AirPods / Beats", 30], ["HomePod", 50], ["Apple TV", 20]];
+  const AC_IPAD = [["iPad", 50], ["iPad Pro", 100]];
+  // producto: lista de [modelo, comisión]; el primero es el que se toma por defecto
+  const TAB_ESP = {
+    "mac": [["Air / mini / iMac", 175], ["MacBook Pro", 300], ["Mac Studio / iMac Pro", 500], ["MacBook Neo", 130]],
+    "acc-mac": [["Laptop / iMac 24", 50], ["mini / Studio", 0]], "ac-mac": [["Mac", 150], ["MacBook Neo", 100]], "flg-mac": uno(0),
+    "ipad": [["iPad / Air / mini", 30], ["iPad Pro", 50]], "acc-ipad": uno(50), "ac-ipad": AC_IPAD, "flg-ipad": uno(20),
+    "iphone": uno(20), "acc-iphone": uno(0), "ac-ios": uno(100), "switch": uno(50), "flg-iphone": uno(20), "buyback": uno(100),
+    "watch": [["Aluminio / SE", 30], ["Ultra / acero", 100]], "acc-watch": uno(50), "ac-watch": uno(50), "flg-watch": uno(30),
+    "asesorias": uno(100),
+    "bocinas": [["$1,000 a $3,000", 100], ["Más de $3,000", 150], ["AirPods Max", 100], ["HomePod", 50], ["Menos de $1,000", 0]],
+    "airpods": [["Con iPhone / iPad Pro", 100], ["AirPods solos", 0], ["AirPods Max", 100]],
+    "ac-airpods": AC_AUDIO,
+  };
+  function comLoad() {
+    let c = {}; try { c = JSON.parse(localStorage.getItem(COMKEY) || "{}") || {}; } catch (e) {}
+    c.marcas = c.marcas || {}; c.mod = c.mod || {};
+    return c;
+  }
+  function comSave(c) { try { localStorage.setItem(COMKEY, JSON.stringify(c)); } catch (e) {} }
+  const pesos = n => "$" + n.toLocaleString("es-MX", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
+  const fechaDe = (off, d) => { const f = weekStart(off); f.setDate(f.getDate() + d); return f; };
+
+  function comCalcula(periodo, off, day) {
+    const c = comLoad(), log = load();
+    const sel = fechaDe(off, day), q1 = sel.getDate() <= 15;
+    let desde = sel, hasta = sel;
+    if (periodo === "sem") { desde = fechaDe(off, 0); hasta = fechaDe(off, 6); }
+    if (periodo === "qui") {
+      desde = new Date(sel.getFullYear(), sel.getMonth(), q1 ? 1 : 16);
+      hasta = new Date(sel.getFullYear(), sel.getMonth() + (q1 ? 0 : 1), q1 ? 15 : 0);
+    }
+    const a = key(desde), b = key(hasta), grupos = {}, ventas = [];
+    let total = 0;
+    const suma = (nombre, v) => { const g = grupos[nombre] || (grupos[nombre] = { n: 0, v: 0 }); g.n++; g.v += v; total += v; };
+    Object.keys(log).sort().forEach(wk => {
+      const ini = new Date(wk + "T00:00:00");
+      (log[wk] || []).forEach(e => {
+        const f = new Date(ini); f.setDate(f.getDate() + e.d);
+        const k = key(f), ops = TAB_ESP[e.i];
+        if (k < a || k > b || !ops) return;
+        const m = ops[c.mod[e.t]] ? c.mod[e.t] : 0, v = ops[m][1], nombre = ITEMS[e.i] ? ITEMS[e.i].n : e.i;
+        if (ops.length > 1) { ventas.push({ t: e.t, nombre, f, ops, m, v }); total += v; }
+        else if (v) suma(nombre, v);
+      });
+    });
+    Object.keys(c.marcas).forEach(k => {
+      if (k < a || k > b) return;
+      MARCAS.forEach(x => { for (let n = 0; n < (c.marcas[k][x[0]] || 0); n++) suma("Con " + x[1], x[2]); });
+    });
+    return { total, grupos, ventas, q1, desde, hasta };
+  }
+
   window.buildRecord = function buildRecord() {
     const wrap = document.createElement("div");
     wrap.className = "rc-wrap";
     let off = 0;
     let day = new Date().getDay();
+    let comAbierto = false, comPer = "qui";
 
     wrap.innerHTML = `
+      <div class="rc-com"></div>
       <button class="rc-team" type="button" style="display:block;width:100%;margin:0 0 12px;padding:16px;border:none;background:linear-gradient(135deg,#f0be48,#c98f1e);color:#1a1405;border-radius:16px;font:inherit;font-size:17px;font-weight:800;letter-spacing:.06em;text-align:center;box-shadow:0 8px 20px rgba(201,143,30,.32), inset 0 1px 0 rgba(255,255,255,.35)">RÉCORD DEL EQUIPO</button>
       <div class="rc-week">
         <button class="rc-arrow" data-w="-1" aria-label="Semana anterior">‹</button>
@@ -136,7 +219,7 @@
         <div class="rc-stat dayc"><small class="rc-daylbl">Hoy</small><b class="rc-day-tot">0</b></div>
       </div>
       <div class="rc-days"></div>
-      ${CATS.map(c => `<div class="rc-cat" style="--c1:${c.c[0]};--c2:${c.c[1]}">${c.n}</div><div class="rc-grid" style="--c1:${c.c[0]};--c2:${c.c[1]}">${c.it.map(x =>
+      ${CATS.map(c => `<div class="rc-cat" style="--c1:${c.c[0]};--c2:${c.c[1]}">${c.n}</div>${c.n === "iPhone" ? `<div class="rc-marcas"></div>` : ""}<div class="rc-grid" style="--c1:${c.c[0]};--c2:${c.c[1]}">${c.it.map(x =>
         `<button class="rc-tile" data-i="${x[0]}"><span class="rc-n">${x[1]}</span><span class="rc-p">+${x[2]} pts</span><span class="rc-c"></span><span class="rc-m" data-m="${x[0]}" role="button" aria-label="Quitar uno">−</span></button>`
       ).join("")}</div>`).join("")}
       <div class="rc-undobar"><button class="rc-undo off">Nada que deshacer</button></div>`;
@@ -147,7 +230,29 @@
           dayLbl = $(".rc-daylbl"), daysEl = $(".rc-days"), nextBtn = $(".rc-next"), undo = $(".rc-undo");
     const tiles = Array.from(wrap.querySelectorAll(".rc-tile"));
 
+    function pintaComision() {
+      const r = comCalcula(comPer, off, day), c = comLoad(), hoy = comCalcula("dia", off, day);
+      const marcasEl = $(".rc-marcas"), del = c.marcas[key(fechaDe(off, day))] || {};
+      marcasEl.innerHTML = `<small>Accesorio iPhone que sí comisiona (sin puntos, cubo Apple no cuenta)</small><div>${MARCAS.map(x => {
+        const n = del[x[0]] || 0;
+        return `<span class="rc-marca${n ? " has" : ""}"><button type="button" data-marca="${x[0]}" data-s="1">${x[1]}${n ? " · " + n : ""}</button>${n ? `<button type="button" data-marca="${x[0]}" data-s="-1" aria-label="Quitar uno">−</button>` : ""}</span>`;
+      }).join("")}</div>`;
+      const caja = $(".rc-com");
+      let html = `<button type="button" class="rc-comhead" data-com="1"><span>💰 Mis comisiones<small>Hoy ${pesos(hoy.total)}</small></span><b>${pesos(comCalcula("qui", off, day).total)}<small>quincena ${comAbierto ? "▲" : "▼"}</small></b></button>`;
+      if (comAbierto) {
+        const seg = (attr, val, lista) => `<div class="rc-seg">${lista.map(x => `<button type="button" ${attr}="${x[0]}" class="${x[0] === val ? "on" : ""}">${x[1]}</button>`).join("")}</div>`;
+        html += `<div class="rc-combody">${seg("data-per", comPer, [["dia", "Día"], ["sem", "Semana"], ["qui", "Quincena"]])}
+          <div class="rc-comtot"><small>${fmt(r.desde)}${comPer === "dia" ? "" : " – " + fmt(r.hasta)}</small><b>${pesos(r.total)}</b></div>
+          ${Object.keys(r.grupos).map(n => `<div class="rc-lin"><span>${r.grupos[n].n} × ${n}</span><b>${pesos(r.grupos[n].v)}</b></div>`).join("")}
+          ${r.ventas.map(v => `<div class="rc-lin"><span>${v.nombre}<small>${fmt(v.f)}</small></span><select data-mod="${v.t}">${v.ops.map((o, i) => `<option value="${i}"${i === v.m ? " selected" : ""}>${o[0]}</option>`).join("")}</select><b>${pesos(v.v)}</b></div>`).join("")}
+          ${!r.total && !r.ventas.length ? `<div class="rc-lin"><span>Sin comisiones en este periodo.</span></div>` : ""}
+          <p>Estimado bruto. ${comPer === "qui" ? "Se paga en el recibo del " + (r.q1 ? "30/31." : "15 del mes siguiente.") : ""}</p></div>`;
+      }
+      caja.innerHTML = html;
+    }
+
     function update() {
+      pintaComision();
       const start = weekStart(off);
       const log = load()[key(start)] || [];
       const per = [0, 0, 0, 0, 0, 0, 0];
@@ -194,7 +299,22 @@
       }
     }
 
+    wrap.addEventListener("change", e => {
+      const s = e.target.closest("[data-mod]");
+      if (!s) return;
+      const c = comLoad(); c.mod[s.dataset.mod] = +s.value; comSave(c); update();
+    });
+
     wrap.addEventListener("click", e => {
+      const mk = e.target.closest("[data-marca]");
+      if (mk) {
+        const c = comLoad(), k = key(fechaDe(off, day)), o = c.marcas[k] || (c.marcas[k] = {});
+        o[mk.dataset.marca] = Math.max(0, (o[mk.dataset.marca] || 0) + (+mk.dataset.s));
+        comSave(c); update(); return;
+      }
+      if (e.target.closest("[data-com]")) { comAbierto = !comAbierto; update(); return; }
+      const per = e.target.closest("[data-per]");
+      if (per) { comPer = per.dataset.per; update(); return; }
       const mb = e.target.closest(".rc-m");
       if (mb) {   // "−": quita UNA venta de ese producto (la más reciente del día que estás viendo)
         e.stopPropagation();
