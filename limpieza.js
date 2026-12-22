@@ -200,7 +200,7 @@ function buildAsesores() {
     <button type="button" class="ase-card" id="aseLim"><span class="ase-ic">🧹</span><span class="ase-tx"><b>Limpieza</b></span><i></i></button>
     <button type="button" class="ase-card ase-cot" id="aseCot"><span class="ase-ic">🧾</span><span class="ase-tx"><b>Cotizaciones</b></span><i></i></button>
     <button type="button" class="ase-card ase-ck" id="aseCk"><span class="ase-ic">✅</span><span class="ase-tx"><b>Checklist</b></span><i></i></button>
-    <button type="button" class="ase-card" id="aseAsi"><span class="ase-ic">✨</span><span class="ase-tx"><b>Asistente iShop</b></span><i></i></button>`;
+    <button type="button" class="ase-card" id="aseAsi" style="margin-top:12px;background:linear-gradient(125deg,#1d1d1f,#3a3a8f 60%,#8b2f8f)"><span class="ase-ic">✨</span><span class="ase-tx"><b>Asistente iShop</b></span><i></i></button>`;
   wrap.querySelector("#aseAsi").addEventListener("click", () => navigate({ screen: "asistente", title: "Asistente iShop" }));
   wrap.querySelector("#aseLim").addEventListener("click", () => navigate({ screen: "limpieza", title: "Limpieza" }));
   wrap.querySelector("#aseCk").addEventListener("click", () => navigate({ screen: "checklist", title: "Checklist" }));
