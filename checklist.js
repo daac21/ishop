@@ -283,10 +283,111 @@
   }
 
   /* ---------- vista previa + compartir ---------- */
+  /* ---------- INE: foto de ambos lados, recorte tipo escaneo y hoja carta aparte. No se guarda ni se envía a ningún lado. ---------- */
+  const INE_W = 1011, INE_H = 638; // proporción de credencial 85.6 × 54 mm
+  function homografia(q) { // lleva (x,y) de la credencial plana a la foto; q = arriba-izq, arriba-der, abajo-der, abajo-izq
+    const d = [[0, 0], [INE_W, 0], [INE_W, INE_H], [0, INE_H]], A = [];
+    d.forEach(([x, y], i) => { const [u, v] = q[i]; A.push([x, y, 1, 0, 0, 0, -u * x, -u * y, u], [0, 0, 0, x, y, 1, -v * x, -v * y, v]); });
+    for (let c = 0; c < 8; c++) {
+      let p = c; for (let r = c + 1; r < 8; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
+      [A[c], A[p]] = [A[p], A[c]];
+      for (let r = 0; r < 8; r++) if (r !== c) { const f = A[r][c] / A[c][c]; for (let k = c; k < 9; k++) A[r][k] -= f * A[c][k]; }
+    }
+    return A.map((f, i) => f[8] / f[i]);
+  }
+  function enderezar(src, q) {
+    const h = homografia(q), W = src.width, H = src.height, s = src.getContext("2d").getImageData(0, 0, W, H).data;
+    const out = document.createElement("canvas"); out.width = INE_W; out.height = INE_H;
+    const c = out.getContext("2d"), im = c.createImageData(INE_W, INE_H), d = im.data, hist = new Array(256).fill(0);
+    for (let y = 0, o = 0; y < INE_H; y++) for (let x = 0; x < INE_W; x++, o += 4) {
+      const w = h[6] * x + h[7] * y + 1;
+      const u = Math.max(0, Math.min(W - 1.001, (h[0] * x + h[1] * y + h[2]) / w)), v = Math.max(0, Math.min(H - 1.001, (h[3] * x + h[4] * y + h[5]) / w));
+      const x0 = u | 0, y0 = v | 0, fx = u - x0, fy = v - y0, i = (y0 * W + x0) * 4, j = i + W * 4;
+      for (let k = 0; k < 3; k++) d[o + k] = (s[i + k] * (1 - fx) + s[i + 4 + k] * fx) * (1 - fy) + (s[j + k] * (1 - fx) + s[j + 4 + k] * fx) * fy;
+      d[o + 3] = 255; hist[(d[o] * 3 + d[o + 1] * 6 + d[o + 2]) / 10 | 0]++;
+    }
+    // efecto escáner: fondo más blanco y texto más marcado
+    const corte = pct => { let n = 0, i = 0; while (i < 255 && (n += hist[i]) < INE_W * INE_H * pct) i++; return i; };
+    const lo = corte(.01), k = 255 / Math.max(80, corte(.96) - lo);
+    for (let o = 0; o < d.length; o += 4) for (let n = 0; n < 3; n++) d[o + n] = (d[o + n] - lo) * k;
+    c.putImageData(im, 0, 0); return out;
+  }
+  function recortar(file, titulo, listo) {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onerror = () => { URL.revokeObjectURL(url); alert("No se pudo abrir la foto."); };
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const k = Math.min(1, 1800 / Math.max(img.width, img.height));
+      let src = document.createElement("canvas"); src.width = img.width * k; src.height = img.height * k;
+      src.getContext("2d").drawImage(img, 0, 0, src.width, src.height);
+      const ov = document.createElement("div"); ov.className = "ck-ov"; ov.style.zIndex = 2147483000;
+      ov.innerHTML = `<div class="top"><b>${titulo}</b><button type="button" data-x>Cancelar</button></div><div class="bd"><p style="color:#fff;margin:0 0 10px;text-align:center">Arrastra los 4 puntos a las esquinas de la INE.</p><div data-box style="position:relative;width:fit-content;margin:0 auto;touch-action:none"></div><button type="button" class="ck-go" data-ok>Escanear</button><button type="button" class="ck-go s" data-g>Girar foto</button></div>`;
+      document.body.appendChild(ov);
+      const box = ov.querySelector("[data-box]"); let q;
+      function pintar() {
+        const w = src.width, h = src.height;
+        let cw = w * .86, ch = cw / 1.586; if (ch > h * .86) { ch = h * .86; cw = ch * 1.586; }
+        const x = (w - cw) / 2, y = (h - ch) / 2; q = [[x, y], [x + cw, y], [x + cw, y + ch], [x, y + ch]];
+        src.style.cssText = "display:block;max-width:100%;max-height:58vh";
+        box.innerHTML = `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"><polygon fill="rgba(0,160,255,.15)" stroke="#2ea8ff" stroke-width="${w / 150}"/></svg>` + q.map((_, i) => `<i data-p="${i}" style="position:absolute;width:38px;height:38px;margin:-19px;border-radius:50%;border:3px solid #fff;background:rgba(0,113,227,.45);box-sizing:border-box;touch-action:none"></i>`).join("");
+        box.prepend(src); mover();
+      }
+      function mover() {
+        box.querySelector("polygon").setAttribute("points", q.join(" "));
+        box.querySelectorAll("[data-p]").forEach((p, i) => { p.style.left = q[i][0] / src.width * 100 + "%"; p.style.top = q[i][1] / src.height * 100 + "%"; });
+      }
+      let act = null;
+      box.onpointerdown = e => { const p = e.target.closest("[data-p]"); if (!p) return; act = +p.dataset.p; try { p.setPointerCapture(e.pointerId); } catch (_) {} e.preventDefault(); };
+      box.onpointermove = e => { if (act === null) return; const r = src.getBoundingClientRect(); q[act] = [Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * src.width, Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)) * src.height]; mover(); };
+      box.onpointerup = box.onpointercancel = () => { act = null; };
+      ov.addEventListener("click", e => {
+        if (e.target.closest("[data-x]")) ov.remove();
+        else if (e.target.closest("[data-g]")) { const g = document.createElement("canvas"); g.width = src.height; g.height = src.width; const c = g.getContext("2d"); c.translate(g.width, 0); c.rotate(Math.PI / 2); c.drawImage(src, 0, 0); src = g; pintar(); }
+        else if (e.target.closest("[data-ok]")) { const r = enderezar(src, q); ov.remove(); listo(r); }
+      });
+      pintar();
+    };
+    img.src = url;
+  }
+  async function pdfIne(lados) {
+    const L = await docsLoadPdfLib(), doc = await L.PDFDocument.create(), pg = doc.addPage([612, 792]);
+    const w = 242.6, h = 153, sep = 24, x0 = (612 - w * 2 - sep) / 2; // tamaño real, una al lado de la otra
+    for (let i = 0; i < 2; i++) {
+      const bytes = await new Promise((ok, bad) => lados[i].toBlob(b => b ? b.arrayBuffer().then(ok, bad) : bad(new Error("sin imagen")), "image/jpeg", .93));
+      pg.drawImage(await doc.embedJpg(bytes), { x: x0 + i * (w + sep), y: 792 - 72 - h, width: w, height: h });
+    }
+    return new Blob([await doc.save()], { type: "application/pdf" });
+  }
+  function seccionIne(cont, nombre) {
+    const lados = [null, null], nom = ["frente", "reverso"], s = document.createElement("div");
+    let blob = null;
+    s.innerHTML = `<p style="color:#fff;font-weight:800;margin:22px 0 4px;text-align:center">INE del cliente (hoja aparte)</p>` +
+      nom.map((n, i) => `<label class="ck-go s" style="display:block;text-align:center;box-sizing:border-box"><span>📷 Foto ${n}</span><input type="file" accept="image/*" capture="environment" data-i="${i}" hidden></label>`).join("") +
+      `<div data-prev style="display:flex;gap:8px;margin:10px 0"></div><button type="button" class="ck-go" data-ine hidden>Imprimir / guardar hoja INE</button>`;
+    cont.appendChild(s);
+    const bt = s.querySelector("[data-ine]"), archivo = nombre.replace(/^Checklist/, "INE");
+    s.addEventListener("change", e => {
+      const inp = e.target.closest("[data-i]"); if (!inp || !inp.files[0]) return;
+      const i = +inp.dataset.i, f = inp.files[0]; inp.value = "";
+      recortar(f, "INE " + nom[i], async cv => {
+        lados[i] = cv; blob = null; bt.hidden = true;
+        inp.parentNode.querySelector("span").textContent = "✅ Repetir " + nom[i];
+        const prev = s.querySelector("[data-prev]"); prev.innerHTML = "";
+        lados.forEach(l => { if (!l) return; l.style.cssText = "width:calc(50% - 4px);height:auto;border-radius:8px"; prev.appendChild(l); });
+        if (lados[0] && lados[1]) { try { blob = await pdfIne(lados); bt.hidden = false; } catch (er) { alert("No se pudo crear la hoja: " + er.message); } }
+      });
+    });
+    bt.addEventListener("click", async () => {
+      const f = new File([blob], archivo, { type: "application/pdf" });
+      try { if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: archivo }); return; } } catch (er) { if (er && er.name === "AbortError") return; }
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = archivo; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 20000);
+    });
+  }
   function vista(pag, blob, nombre) {
     const ov = document.createElement("div"); ov.className = "ck-ov";
     ov.innerHTML = `<div class="top"><b>Vista previa</b><button type="button" data-x>Cerrar</button></div><div class="bd"><img alt="Checklist"><button type="button" class="ck-go" data-sh>Compartir / guardar PDF</button><button type="button" class="ck-go s" data-dl>Descargar PDF</button></div>`;
     document.body.appendChild(ov);
+    seccionIne(ov.querySelector(".bd"), nombre);
     pag.toBlob(b => { const im = ov.querySelector("img"); if (im && b) { const u = URL.createObjectURL(b); im.src = u; im.onload = () => URL.revokeObjectURL(u); } }, "image/jpeg", .85);
     const bajar = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 20000); };
     ov.addEventListener("click", async e => {
