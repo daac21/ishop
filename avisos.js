@@ -1145,8 +1145,8 @@
       ...(mod.mac || []).map(n => [n,0,n,n])] },
     { lado: 1, r: [["Apartado iPad mini (oled)",1,"ap-mini"],["iPad for life",1,"fl-ipad","flg-ipad",["Buy back","bb-ipad","bb-ipad"]],["iPad",1,"t-ipad","ipad",["AC+","ac-ipad","ac-ipad"]],
       ...(mod.ipad || []).map(n => [n,0,n,n])] },
-    { r: [["Apartados AirPods 5",1,"ap-air5"],["Home Pod",1,"homepod"],["HomePod MINI",1,"homepodmini",null,["AC+","ac-homepod"]],["AirPods Pro y Max",1,"airpodspro",null,["AC+ AirPods","ac-airpods"]],
-      ["Apple TV",1,"appletv",null,["AC+","ac-tv"]],["Asesorias",1,"asesorias","asesorias"],["TOTAL AC+",1,"ac-total"]] },
+    { r: [["Apartados AirPods 5",1,"ap-air5"],["Home Pod",1,"homepod"],["HomePod MINI",1,"homepodmini",null,["AC+","ac-homepod","acm-homepod"]],["AirPods Pro y Max",1,"airpodspro",null,["AC+ AirPods","ac-airpods","acm-airpods"]],
+      ["Apple TV",1,"appletv",null,["AC+","ac-tv","acm-tv"]],["Asesorias",1,"asesorias","asesorias"],["TOTAL AC+",1,"ac-total"]] },
   ];
   const repDia = d => d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate());
   function repValores(sum, man) {
@@ -1217,7 +1217,7 @@
   }
   function abrirReporte() {
     const { body } = capa("Reporte ventas", () => {});
-    let modo = "dia", fecha = new Date(), sum = {}, quien = [], aviso = "", archivo = null, pdf = null, zonas = [], turno = 0, version = 0;
+    let modo = "dia", fecha = new Date(), sum = {}, quien = [], sinNombre = [], aviso = "", archivo = null, pdf = null, zonas = [], turno = 0, version = 0;
     fecha.setHours(0, 0, 0, 0);
     const domingo = d => { const x = new Date(d); x.setDate(x.getDate() - x.getDay()); return x; };
     const periodo = () => modo === "dia" ? repDia(fecha) : "sem_" + repDia(domingo(fecha));
@@ -1231,6 +1231,7 @@
       </style>
       <div class="rp-seg"><button type="button" data-m="dia">Día</button><button type="button" data-m="sem">Semana</button></div>
       <div class="rp-nav"><button type="button" data-w="-1">‹</button><span></span><button type="button" data-w="1">›</button></div>
+      <div class="pr-bt" style="margin-bottom:8px"><button type="button" class="go" id="rpAct" style="background:rgba(120,120,128,.16);color:inherit">Actualizar</button></div>
       <div class="pr-bt" style="margin-bottom:8px"><button type="button" class="go" id="rpGo">Generar imagen</button><button type="button" class="go" id="rpPdf">Generar PDF</button></div>
       <p class="ad-note" id="rpNota" style="margin:0 2px 10px"></p>
       <img class="rp-img" alt="Reporte de ventas">`;
@@ -1248,13 +1249,14 @@
           if (t === version) { pdf = f; goPdf.disabled = !!aviso; }
         } catch (e) { console.warn("Sin PDF", e); }
       }, "image/png");
-      nota.textContent = aviso || (quien.length ? "Suma de: " + quien.join(", ") + "." : "Nadie tiene ventas sincronizadas en este periodo.") + " Toca una casilla para escribirla o corregirla.";
+      const sinEq = aviso ? 0 : Math.max(0, (sum["ac-airpods"] || 0) - (sum["acm-airpods"] || 0) - (sum["acm-homepod"] || 0) - (sum["acm-tv"] || 0));
+      nota.textContent = aviso || (sinEq ? "⚠ " + sinEq + " AC+ de audio sin equipo (están en el total, no en sus casillas). Anotó: " + sinNombre.join(", ") + ". " : "") + (quien.length ? "Suma de: " + quien.join(", ") + "." : "Nadie tiene ventas sincronizadas en este periodo.") + " Toca una casilla para escribirla o corregirla.";
     }
     async function carga() {
       const t = ++turno, dom = domingo(fecha), fin = new Date(dom); fin.setDate(fin.getDate() + 6);
       body.querySelectorAll(".rp-seg button").forEach(b => b.classList.toggle("on", b.dataset.m === modo));
       body.querySelector(".rp-nav span").textContent = modo === "dia" ? fecha.toLocaleDateString("es-MX", { weekday: "short", day: "numeric", month: "short" }) : corta(dom) + " – " + corta(fin);
-      sum = {}; quien = []; aviso = "Cargando ventas…"; pinta();
+      sum = {}; quien = []; sinNombre = []; aviso = "Cargando ventas…"; pinta();
       let d = "timeout";
       try { if (typeof window.ishopLimGet === "function") d = await conTiempo(window.ishopLimGet("puntos_" + repDia(dom)), 9000); } catch (_) {}
       if (t !== turno) return;
@@ -1269,6 +1271,8 @@
           sum[id] = (sum[id] || 0) + n; suyas += n;
         });
         if (suyas) quien.push(p.n || "?");
+        const hoyDe = id => { const x = it[id] || md[id] || []; return modo === "dia" ? +x[fecha.getDay()] || 0 : x.reduce((a, b) => a + (+b || 0), 0); };
+        if (hoyDe("ac-airpods") > hoyDe("acm-airpods") + hoyDe("acm-homepod") + hoyDe("acm-tv")) sinNombre.push(p.n || "?");
       });
       // Buyback anotado sin equipo (antes de este cambio) cuenta como iPhone
       sum["bb-iphone"] = Math.max(0, (sum.buyback || 0) - (sum["bb-ipad"] || 0) - (sum["bb-mac"] || 0) - (sum["bb-watch"] || 0));
@@ -1300,6 +1304,11 @@
     }
     go.addEventListener("click", () => entrega(archivo));
     goPdf.addEventListener("click", () => entrega(pdf));
+    body.querySelector("#rpAct").addEventListener("click", async e => {
+      const b = e.currentTarget; b.disabled = true; b.textContent = "Actualizando…";
+      try { if (window.ishopRecordSubir) await conTiempo(window.ishopRecordSubir(), 4000); } catch (_) {}
+      await carga(); b.disabled = false; b.textContent = "Actualizar";
+    });
     carga();
   }
 

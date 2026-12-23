@@ -42,8 +42,10 @@
   window.ishopModelos = MODELOS;
   // Buyback = Trade In: se pregunta de qué equipo fue. [clave para el reporte, texto del botón]
   const BUYBACK = [["bb-iphone", "iPhone"], ["bb-ipad", "iPad"], ["bb-mac", "Mac"], ["bb-watch", "Apple Watch"]];
-  const opciones = id => id === "buyback" ? BUYBACK : (MODELOS[id] || []).map(m => [m, m]);
-  const nombreModelo = m => { const b = BUYBACK.find(x => x[0] === m); return b ? b[1] : m; };
+  // AppleCare de audio: de qué equipo fue (mismo orden que las comisiones de AC_AUDIO)
+  const AC_EQUIPO = [["acm-airpods", "AirPods / Beats"], ["acm-homepod", "HomePod"], ["acm-tv", "Apple TV"]];
+  const opciones = id => id === "buyback" ? BUYBACK : id === "ac-airpods" ? AC_EQUIPO : (MODELOS[id] || []).map(m => [m, m]);
+  const nombreModelo = m => { const b = BUYBACK.concat(AC_EQUIPO).find(x => x[0] === m); return b ? b[1] : m; };
 
   /* Resumen de la semana para Administración → Puntos.
      Sube SOLO los totales de esta persona (7 números + conteos) a un documento por semana, con 1 escritura
@@ -61,6 +63,8 @@
     const k = norm(nom).replace(/ /g, "_"); if (!k) return;
     try { await window.ishopLimSet("puntos_" + wk, { [k]: { n: nom, dia, it: JSON.stringify(it), md: JSON.stringify(md), ts: Date.now() } }); try { localStorage.setItem(UPKEY, sig); } catch (e) {} } catch (e) {}
   }
+  window.ishopRecordSubir = subir;   // botón "Actualizar" de Reporte ventas
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") subir(); });   // al salir de la app se manda lo pendiente
   setTimeout(() => programaSubida(0), 8000); setTimeout(() => programaSubida(0), 45000);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") programaSubida(3000); });
   function weekStart(off) {
@@ -206,7 +210,8 @@
         const f = new Date(ini); f.setDate(f.getDate() + e.d);
         const k = key(f), ops = TAB_ESP[e.i];
         if (k < a || k > b || !ops) return;
-        const m = ops[c.mod[e.t]] ? c.mod[e.t] : 0, v = ops[m][1], nombre = ITEMS[e.i] ? ITEMS[e.i].n : e.i;
+        const eq = ["acm-airpods", "acm-homepod", "acm-tv"].indexOf(e.m);
+        const m = ops[c.mod[e.t]] ? c.mod[e.t] : Math.max(0, eq), v = ops[m][1], nombre = ITEMS[e.i] ? ITEMS[e.i].n : e.i;
         if (ops.length > 1) { ventas.push({ t: e.t, nombre, f, ops, m, v }); total += v; }
         else if (v) suma(nombre, v);
       });
@@ -329,7 +334,7 @@
     function eligeModelo(id, t, ops) {
       const h = document.createElement("div");
       h.className = "rc-hoja";
-      h.innerHTML = `<div><h3>${id === "buyback" ? "¿De qué equipo fue el Trade In?" : "¿Qué " + ITEMS[id].n + " vendiste?"}</h3>
+      h.innerHTML = `<div><h3>${id === "buyback" ? "¿De qué equipo fue el Trade In?" : id === "ac-airpods" ? "¿De qué fue el AppleCare?" : "¿Qué " + ITEMS[id].n + " vendiste?"}</h3>
         <div class="rc-ops">${ops.map((o, n) => `<button type="button" data-o="${n}">${o[1]}</button>`).join("")}</div>
         <button type="button" class="rc-cancel">Cancelar</button></div>`;
       h.addEventListener("click", e => {
