@@ -15,7 +15,7 @@
       items: [EST, "2) ESTADO DE LA CAMARA", "3) " + PANT, BAT, "5) CARGADOR Y CABLE", "6) " + TECH, "7) RESTAURACIÓN DEL EQUIPO\nSIN APPLE ID", "8) EQUIPO CON APPLE ID DE TIENDA"] },
     watch: { t: "Watch", ic: "⌚", td: "Apple Watch", etq: ["Modelo", "Tamaño", "Material"], g: "linear-gradient(125deg,#ff375f,#ff9f0a)",
       items: [EST, "2) ESTADO DIGITAL CROWN Y BOTON", "3) ESTADO DE LA PANTALLA Y SENSORES", BAT, "5) " + TECH, "6) RESTAURACIÓN DEL EQUIPO SIN APPLE ID", "7) ENLACE CON APPLE ID DE TIENDA"] },
-    ipad: { t: "iPad", ic: "▭", td: "iPad", etq: ["Modelo", "Almacenamiento"], g: "linear-gradient(125deg,#8e5bd0,#5e5ce6)",
+    ipad: { t: "iPad", ic: "📱", td: "iPad", etq: ["Modelo", "Almacenamiento"], g: "linear-gradient(125deg,#8e5bd0,#5e5ce6)",
       items: [EST, "2) ESTADO DE LA CAMARA", "3) " + PANT, BAT, "5) " + TECH, "6) RESTAURACIÓN DEL EQUIPO SIN APPLE ID", "7) EQUIPO CON APPLE ID DE TIENDA"] },
   };
   /* Formatos de iPhone: se agregan sus puntos antes de "Equipo con Apple ID de tienda", que siempre queda al final. */
@@ -25,10 +25,11 @@
     cancel: { n: "Cancelación For Life", titulo: "Envío y recepción cancelación For Life", extra: ["COPIA INE Y TICKET DE CANCELACIÓN"] },
     fltrade: { n: "For Life comprado por Trade In", titulo: "Envío y recepción For Life comprado por Trade in", extra: ["COPIA INE Y TICKET DE DEVOLUCIÓN", "FORMATO VALOR RESIDUAL\nENTREGADO AL CLIENTE"] },
   };
-  const formatoDe = (tipo, D) => tipo === "iphone" ? FORMATOS[D.formato] || FORMATOS.trade : null;
+  const formatosDe = tipo => tipo === "iphone" ? Object.keys(FORMATOS) : ["trade", "cancel"];
+  const formatoDe = (tipo, D) => { const k = formatosDe(tipo).includes(D.formato) ? D.formato : "trade"; return k === "trade" && tipo !== "iphone" ? Object.assign({}, FORMATOS.trade, { extra: [] }) : FORMATOS[k]; };
   function puntos(tipo, D) {
     const f = formatoDe(tipo, D), base = TIPOS[tipo].items;
-    if (!f) return base;
+    if (!f.extra.length) return base;
     return base.slice(0, -1).concat(f.extra, base.slice(-1)).map((t, i) => (i + 1) + ") " + t.replace(/^\d+\) /, ""));
   }
   const ORDEN = ["iphone", "mac", "watch", "ipad"];
@@ -65,7 +66,7 @@
   }
 
   /* ---------- estado (un borrador por tipo) ---------- */
-  const vacio = () => ({ otro: 0, lv: [], eq: "", serie: "", imei1: "", imei2: "", nombre: "", cel: "", rfc: "", correo: "", formato: "trade", bat: "", gerente: "", asesor: "", asEd: 0, firma: "" });
+  const vacio = () => ({ otro: 0, lv: [], eq: "", serie: "", imei1: "", imei2: "", nombre: "", cel: "", rfc: "", correo: "", formato: "trade", fcompra: "", firmaCli: "", regId: "", regSerie: "", bat: "", gerente: "", asesor: "", asEd: 0, firma: "" });
   const leer = t => { const D = Object.assign(vacio(), (jget(KEY, {}) || {})[t] || {}); if (!D.asEd) D.asesor = miNombre(); return D; };
   const guardar = (t, D) => { const a = jget(KEY, {}) || {}; a[t] = D; jset(KEY, a); };
 
@@ -102,6 +103,17 @@
     .ck-chip{ font-size:20px; font-weight:800; letter-spacing:.04em; min-height:28px; margin-bottom:6px; word-break:break-all; } .ck-chip.no{ font-size:14px; font-weight:600; opacity:.7; }
     .ck-hint{ font-size:13px; opacity:.75; margin-bottom:10px; }
     .ck-use{ width:100%; border:0; border-radius:16px; padding:15px; font:inherit; font-size:17px; font-weight:800; background:#30d158; color:#000; } .ck-use:disabled{ background:#3a3a3c; color:#8e8e93; }`;
+    st.textContent += `
+    .ck-w h2{ color:var(--ac,var(--text)); }
+    .ck-c{ border:1px solid color-mix(in srgb,var(--ac,#5e5ce6) 28%,transparent); border-left:5px solid var(--ac,#5e5ce6); background:color-mix(in srgb,var(--ac,#5e5ce6) 6%,var(--surface,#fff)); }
+    .ck-c>b.ck-t{ color:var(--ac,#5e5ce6); }
+    .ck-ban{ background:color-mix(in srgb,var(--ac,#5e5ce6) 16%,transparent); }
+    .ck-fms{ display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:0 0 14px; }
+    .ck-fms button,.ck-chips button{ border:1.5px solid color-mix(in srgb,var(--ac,#5e5ce6) 40%,transparent); background:color-mix(in srgb,var(--ac,#5e5ce6) 9%,var(--surface,#fff)); color:var(--text); border-radius:14px; font:inherit; font-weight:700; }
+    .ck-fms button{ padding:13px 8px; font-size:14px; } .ck-chips{ display:flex; flex-wrap:wrap; gap:7px; } .ck-chips button{ padding:9px 13px; font-size:14px; }
+    .ck-fms button.on,.ck-chips button.on{ background:var(--ac,#5e5ce6); border-color:transparent; color:#fff; }
+    .ck-aviso{ margin:0 0 12px; padding:10px 12px; border-radius:13px; background:rgba(31,168,106,.16); color:var(--text); font-size:13px; font-weight:600; }
+    .ck-w .ck-go[data-a="pdf"]{ background:var(--ac,#5e5ce6); }`;
     document.head.appendChild(st);
   }
 
@@ -119,8 +131,10 @@
     css(); tipo = TIPOS[tipo] ? tipo : "iphone"; const T = TIPOS[tipo];
     let D = leer(tipo);
     const w = document.createElement("div"); w.className = "ck-w";
+    w.style.setProperty("--ac", { iphone: "#2f6fe4", mac: "#1b8a9e", watch: "#d9486a", ipad: "#7a56c8" }[tipo]);
     const opts = (arr, sel, vacio) => (vacio != null ? `<option value="">${esc(vacio)}</option>` : "") + arr.map(v => `<option value="${esc(v)}"${v === sel ? " selected" : ""}>${esc(v)}</option>`).join("");
     const sv = () => guardar(tipo, D);
+    const fmSel = formatosDe(tipo).includes(D.formato) ? D.formato : "trade", esCancel = fmSel === "cancel", hayReg = esCancel && tipo !== "watch";
     const equipoTxt = () => D.otro ? D.eq.trim() : (D.lv || []).filter(Boolean).map(limpia).join(" · ");
 
     function pintaEquipo() {
@@ -128,47 +142,52 @@
       if (D.otro) { box.innerHTML = `<label class="ck-f">Equipo</label><input data-f="eq" value="${esc(D.eq)}" placeholder="Modelo y capacidad"><button type="button" class="ck-lnk" data-a="cat">← Elegir de la lista de Trade In</button>`; return; }
       const nv = niveles(T, D.lv), selects = nv.map((n, i) => {
         const o = n.ks.map(k => `<option value="${esc(k)}"${k === D.lv[i] ? " selected" : ""}>${esc(limpia(k))}</option>`).join("");
-        return `<label class="ck-f">${esc(n.etq)}</label><select data-lv="${i}">${i === 0 ? `<option value="__otro">✎ Escribirlo a mano</option>` : ""}<option value=""${D.lv[i] ? "" : " selected"}>Elige…</option>${o}</select>`;
+        const sel = D.lv[i];
+        return `<label class="ck-f">${esc(n.etq)}</label><div class="ck-chips">${(sel ? [sel] : n.ks).map(k => `<button type="button" data-lv="${i}" data-v="${esc(k)}" class="${k === sel ? "on" : ""}">${esc(limpia(k))}${k === sel ? " ✎" : ""}</button>`).join("")}${i === 0 && !sel ? `<button type="button" data-a="otro">✎ Escribirlo a mano</button>` : ""}</div>`;
       }).join("");
       box.innerHTML = selects || `<p class="ck-nt">Cargando los modelos de Trade In…</p><button type="button" class="ck-lnk" data-a="otro">✎ Escribirlo a mano</button>`;
     }
     function pintaGer() {
       const g = gerentes(); w.querySelector("#ckGer").innerHTML = g.length
-        ? `<select data-f="gerente"><option value="">Sin nombre (se firma a mano)</option>${g.map(n => `<option value="${esc(n)}"${n === D.gerente ? " selected" : ""}>${esc(n)}</option>`).join("")}</select>`
+        ? `<div class="ck-chips">${g.map(n => `<button type="button" data-ger="${esc(n)}" class="${n === D.gerente ? "on" : ""}">${esc(n)}</button>`).join("")}</div>`
         : `<input data-f="gerente" value="${esc(D.gerente)}" placeholder="Opcional">`;
     }
     const scanRow = (f, lbl, ph) => `<label class="ck-f">${lbl}</label><div class="ck-sc-r"><input data-f="${f}" value="${esc(D[f])}" placeholder="${ph}" autocapitalize="characters" autocomplete="off" spellcheck="false"><button type="button" class="ck-cam" data-sc="${f}" aria-label="Escanear">📷</button></div>`;
 
     w.innerHTML = `<h2>Checklist ${esc(T.t)}</h2><p class="ck-s">Recompra Trade In. Se genera en hoja carta.</p>
       <div class="ck-ban"><span>FECHA: ${fechaHoy()}</span><span>TIENDA: ${TIENDA}</span></div>
-      ${tipo === "iphone" ? `<div class="ck-c"><b class="ck-t">Formato a llenar</b><select data-f="formato">${Object.keys(FORMATOS).map(k => `<option value="${k}"${k === D.formato ? " selected" : ""}>${FORMATOS[k].n}</option>`).join("")}</select></div>` : ""}
-      <div class="ck-c"><b class="ck-t">Condición de la batería</b><label class="ck-f">Porcentaje</label><input data-f="bat" inputmode="numeric" maxlength="3" value="${esc(D.bat)}" placeholder="Ej. 91"><p class="ck-nt">Sale en la fila 4 del checklist (mínimo 85%).</p></div>
-      <div class="ck-c"><b class="ck-t">Equipo</b><div id="ckEq"></div></div>
-      <div class="ck-c"><b class="ck-t">Identificación</b>${scanRow("serie", "Número de serie", "Escribe o lee con la cámara")}${T.imei ? scanRow("imei1", "Número IMEI 1", "15 dígitos") + scanRow("imei2", "Número IMEI 2", "15 dígitos (si aplica)") : ""}</div>
-      <div class="ck-c"><b class="ck-t">Cliente</b><label class="ck-f">Nombre del cliente</label><input data-f="nombre" value="${esc(D.nombre)}" placeholder="Nombre completo"><div class="ck-r"><div><label class="ck-f">Número cel</label><input data-f="cel" type="tel" inputmode="tel" value="${esc(D.cel)}" placeholder="10 dígitos"></div><div><label class="ck-f">RFC</label><input data-f="rfc" value="${esc(D.rfc)}" placeholder="RFC" autocapitalize="characters" autocomplete="off"></div></div><label class="ck-f">Correo electrónico</label><input data-f="correo" type="email" inputmode="email" value="${esc(D.correo)}" placeholder="correo@ejemplo.com" autocapitalize="none" autocomplete="off" spellcheck="false"></div>
-      <div class="ck-c"><b class="ck-t">Firmas (opcional)</b><label class="ck-f">Gerente</label><div id="ckGer"></div><label class="ck-f">Asesor</label><input data-f="asesor" value="${esc(D.asesor)}" placeholder="Tu nombre">
+      <div class="ck-fms">${formatosDe(tipo).map(k => `<button type="button" data-fm="${k}" class="${k === fmSel ? "on" : ""}">${FORMATOS[k].n}</button>`).join("")}</div>
+      ${hayReg ? `<p class="ck-aviso">✅ Al generar el PDF también se llena la hoja en Registros.</p>` : ""}
+      <div class="ck-c"><b class="ck-t">🔋 Condición de la batería</b><label class="ck-f">Porcentaje</label><input data-f="bat" inputmode="numeric" maxlength="3" value="${esc(D.bat)}" placeholder="Ej. 91"><p class="ck-nt">Sale en la fila 4 del checklist (mínimo 85%).</p></div>
+      <div class="ck-c"><b class="ck-t">📱 Equipo</b><div id="ckEq"></div></div>
+      <div class="ck-c"><b class="ck-t">🔎 Identificación</b>${scanRow("serie", "Número de serie", "Escribe o lee con la cámara")}${T.imei ? scanRow("imei1", "Número IMEI 1", "15 dígitos") + scanRow("imei2", "Número IMEI 2", "15 dígitos (si aplica)") : ""}</div>
+      <div class="ck-c"><b class="ck-t">👤 Cliente</b><label class="ck-f">Nombre del cliente</label><input data-f="nombre" value="${esc(D.nombre)}" placeholder="Nombre completo"><div class="ck-r"><div><label class="ck-f">Número cel</label><input data-f="cel" type="tel" inputmode="tel" value="${esc(D.cel)}" placeholder="10 dígitos"></div><div><label class="ck-f">RFC</label><input data-f="rfc" value="${esc(D.rfc)}" placeholder="RFC" autocapitalize="characters" autocomplete="off"></div></div><label class="ck-f">Correo electrónico</label><input data-f="correo" type="email" inputmode="email" value="${esc(D.correo)}" placeholder="correo@ejemplo.com" autocapitalize="none" autocomplete="off" spellcheck="false"></div>
+      <div class="ck-c"><b class="ck-t">✍️ Firmas</b><label class="ck-f">Gerente</label><div id="ckGer"></div><label class="ck-f">Asesor</label><input data-f="asesor" value="${esc(D.asesor)}" placeholder="Tu nombre">
         <label class="ck-f">Firma del asesor</label><canvas class="ck-sig" id="ckSig"></canvas><button type="button" class="ck-lnk" data-a="borrarfirma">Borrar firma</button></div>
+      ${hayReg ? `<div class="ck-c"><b class="ck-t">📄 Datos para Registros</b><label class="ck-f">Fecha de compra</label><input data-f="fcompra" type="date" value="${esc(D.fcompra)}"><label class="ck-f">Firma del cliente</label><canvas class="ck-sig" id="ckSigC"></canvas><button type="button" class="ck-lnk" data-a="borrarcli">Borrar firma</button></div>` : ""}
       <button type="button" class="ck-go" data-a="pdf">Generar PDF</button><button type="button" class="ck-go s" data-a="limpiar">Limpiar formulario</button>
       <p class="ck-nt">Se guarda solo en este teléfono mientras lo llenas.</p>`;
     pintaEquipo(); pintaGer();
 
     /* firma */
-    const cv = w.querySelector("#ckSig");
-    function initFirma() {
+    const cv = w.querySelector("#ckSig"), cvC = w.querySelector("#ckSigC");
+    function initFirma(cv = w.querySelector("#ckSig"), kf = "firma") {
       const r = cv.getBoundingClientRect(), k = window.devicePixelRatio || 1; if (!r.width) return;
       cv.width = Math.round(r.width * k); cv.height = Math.round(r.height * k);
       const c = cv.getContext("2d"); c.scale(k, k); c.lineWidth = 2.6; c.lineCap = "round"; c.lineJoin = "round"; c.strokeStyle = "#111";
-      if (D.firma) { const im = new Image(); im.onload = () => c.drawImage(im, 0, 0, r.width, r.height); im.src = D.firma; }
+      if (D[kf]) { const im = new Image(); im.onload = () => c.drawImage(im, 0, 0, r.width, r.height); im.src = D[kf]; }
       let dib = false, ult = null, tocado = false;
       const pt = e => { const b = cv.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
       cv.onpointerdown = e => { dib = true; tocado = true; ult = pt(e); try { cv.setPointerCapture(e.pointerId); } catch (_) {} c.beginPath(); c.moveTo(ult[0], ult[1]); c.lineTo(ult[0] + .1, ult[1] + .1); c.stroke(); e.preventDefault(); };
       cv.onpointermove = e => { if (!dib) return; const p = pt(e); c.beginPath(); c.moveTo(ult[0], ult[1]); c.lineTo(p[0], p[1]); c.stroke(); ult = p; e.preventDefault(); };
-      const fin = () => { if (!dib) return; dib = false; try { D.firma = cv.toDataURL("image/png"); sv(); } catch (_) {} };
+      const fin = () => { if (!dib) return; dib = false; try { D[kf] = cv.toDataURL("image/png"); sv(); } catch (_) {} };
       cv.onpointerup = fin; cv.onpointercancel = fin; cv.onpointerleave = fin;
-      w._borrar = () => { c.clearRect(0, 0, r.width, r.height); D.firma = ""; sv(); };
+      w["_b" + kf] = () => { c.clearRect(0, 0, r.width, r.height); D[kf] = ""; sv(); };
     }
     const iniciar = () => { if (w.isConnected && cv.getBoundingClientRect().width) initFirma(); else if (!w._fin) requestAnimationFrame(iniciar); };
     requestAnimationFrame(iniciar); setTimeout(() => { if (!cv.width || cv.width === 300) initFirma(); }, 400);
+
+    if (cvC) setTimeout(() => initFirma(cvC, "firmaCli"), 450);
 
     /* eventos */
     w.addEventListener("input", e => {
@@ -187,11 +206,16 @@
       sv();
     });
     w.addEventListener("click", e => {
+      const lv = e.target.closest("button[data-lv]");
+      if (lv) { const i = +lv.dataset.lv, v = lv.dataset.v, quitar = D.lv[i] === v; D.lv = D.lv.slice(0, i); if (!quitar) D.lv[i] = v; pintaEquipo(); sv(); return; }
+      const ger = e.target.closest("[data-ger]"); if (ger) { D.gerente = D.gerente === ger.dataset.ger ? "" : ger.dataset.ger; pintaGer(); sv(); return; }
+      const fm = e.target.closest("[data-fm]"); if (fm) { D.formato = fm.dataset.fm; sv(); const y = window.scrollY; w.replaceWith(window.buildChecklistForm(tipo)); window.scrollTo(0, y); return; }
       const sc = e.target.closest("[data-sc]"); if (sc) { escanear(sc.dataset.sc, w.querySelector(`[data-f="${sc.dataset.sc}"]`), v => { D[sc.dataset.sc] = v; sv(); }); return; }
       const b = e.target.closest("[data-a]"); if (!b) return; const a = b.dataset.a;
       if (a === "cat") { D.otro = 0; D.eq = ""; pintaEquipo(); sv(); }
       else if (a === "otro") { D.otro = 1; D.eq = ""; pintaEquipo(); sv(); }
-      else if (a === "borrarfirma") { if (w._borrar) w._borrar(); }
+      else if (a === "borrarfirma") { if (w._bfirma) w._bfirma(); }
+      else if (a === "borrarcli") { if (w._bfirmaCli) w._bfirmaCli(); }
       else if (a === "limpiar") { if (confirm("¿Borrar todo lo capturado en este checklist?")) { guardar(tipo, vacio()); w.replaceWith(window.buildChecklistForm(tipo)); window.scrollTo(0, 0); } }
       else if (a === "pdf") generar(b);
     });
@@ -199,14 +223,26 @@
     window.addEventListener("ishop-config", onCfg);
     if (typeof dataReady !== "undefined" && dataReady && dataReady.then) dataReady.then(() => { if (!w.isConnected) return; const ae = document.activeElement; if (!(ae && w.contains(ae) && ae.tagName === "SELECT")) pintaEquipo(); });
 
+    async function crearRegistro() {
+      if (!D.regId || D.regSerie !== D.serie + D.nombre) { D.regId = Date.now() + "-" + Math.random().toString(36).slice(2, 7); D.regSerie = D.serie + D.nombre; sv(); }
+      const datos = { nombre: D.nombre.trim().toUpperCase(), paterno: "", materno: "", telefono: D.cel.trim(), email: D.correo.trim(), serie: D.serie, fechaCompra: D.fcompra ? docsIsoLarga(D.fcompra) : "", dispositivo: T.t, sucursal: DOCS_SUCURSAL, fechaTexto: docsFechaHoy() };
+      const rec = { id: D.regId, nombre: datos.nombre || "Sin nombre", programa: DOCS_TC, empleado: miNombre(), fecha: new Date().toISOString(), datos,
+        firma: D.firmaCli ? await docsDataUrlToWhitePng(D.firmaCli) : null, firmaAsesor: null, usuarioFrente: null, usuarioReverso: null, ticket: null };
+      await docsPut(rec);
+      return docsMakePdf(rec);
+    }
     async function generar(btn) {
       if (!equipoTxt()) { alert("Elige o escribe el equipo."); return; }
       btn.disabled = true; const t0 = btn.textContent; btn.textContent = "Generando…";
       try {
         const D2 = Object.assign({}, D, { equipo: equipoTxt() });
-        const cvp = await dibujar(tipo, D2), blob = await hacerPdf(cvp);
+        const cvp = await dibujar(tipo, D2); let blob = await hacerPdf(cvp), reg = false;
+        if (formatoDe(tipo, D) === FORMATOS.cancel && tipo !== "watch") {
+          try { blob = await unirPdf([blob, await crearRegistro()]); reg = true; }
+          catch (er) { alert("El checklist sí se generó, pero la hoja de Registros no: " + (er && er.message || er)); }
+        }
         const fm = formatoDe(tipo, D), nom = "Checklist-" + T.t + (fm ? "-" + fm.n.replace(/ /g, "-").normalize("NFD").replace(/[\u0300-\u036f]/g, "") : "") + "-" + (String(D.nombre || "cliente").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30) || "cliente") + "-" + new Date().toISOString().slice(0, 10) + ".pdf";
-        vista(cvp, blob, nom);
+        vista(cvp, blob, nom, reg);
       } catch (err) { alert("No se pudo generar el PDF: " + (err && err.message || err)); }
       btn.disabled = false; btn.textContent = t0;
     }
@@ -364,6 +400,11 @@
     };
     img.src = url;
   }
+  async function unirPdf(blobs) {
+    const L = await docsLoadPdfLib(), doc = await L.PDFDocument.create();
+    for (const b of blobs) { const src = await L.PDFDocument.load(await b.arrayBuffer()); (await doc.copyPages(src, src.getPageIndices())).forEach(p => doc.addPage(p)); }
+    return new Blob([await doc.save()], { type: "application/pdf" });
+  }
   async function pdfIne(lados) {
     const L = await docsLoadPdfLib(), doc = await L.PDFDocument.create(), pg = doc.addPage([612, 792]);
     const w = 242.6, h = 153, sep = 24, x0 = (612 - w * 2 - sep) / 2; // tamaño real, una al lado de la otra
@@ -373,7 +414,7 @@
     }
     return new Blob([await doc.save()], { type: "application/pdf" });
   }
-  function seccionIne(cont, nombre) {
+  function seccionIne(cont, nombre, previo) {
     const lados = [null, null], nom = ["frente", "reverso"], s = document.createElement("div");
     let blob = null;
     s.innerHTML = `<p style="color:var(--text);font-weight:800;margin:22px 0 4px;text-align:center">INE del cliente (hoja aparte)</p>` +
@@ -389,7 +430,7 @@
         inp.parentNode.querySelector("span").textContent = "✅ Repetir " + nom[i];
         const prev = s.querySelector("[data-prev]"); prev.innerHTML = "";
         lados.forEach(l => { if (!l) return; l.style.cssText = "width:calc(50% - 4px);height:auto;border-radius:8px"; prev.appendChild(l); });
-        if (lados[0] && lados[1]) { try { blob = await pdfIne(lados); bt.hidden = false; } catch (er) { alert("No se pudo crear la hoja: " + er.message); } }
+        if (lados[0] && lados[1]) { try { blob = await pdfIne(lados); if (previo) { blob = await unirPdf([previo, blob]); bt.textContent = "Imprimir todo (checklist, registro e INE)"; } bt.hidden = false; } catch (er) { alert("No se pudo crear la hoja: " + er.message); } }
       });
     });
     bt.addEventListener("click", async () => {
@@ -398,11 +439,12 @@
       const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = archivo; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 20000);
     });
   }
-  function vista(pag, blob, nombre) {
+  function vista(pag, blob, nombre, reg) {
     const ov = document.createElement("div"); ov.className = "ck-ov";
     ov.innerHTML = `<div class="top"><b>Vista previa</b><button type="button" data-x>Cerrar</button></div><div class="bd"><img alt="Checklist"><button type="button" class="ck-go" data-sh>Compartir / guardar PDF</button><button type="button" class="ck-go s" data-dl>Descargar PDF</button></div>`;
     document.body.appendChild(ov);
-    seccionIne(ov.querySelector(".bd"), nombre);
+    if (reg) ov.querySelector(".bd").insertAdjacentHTML("afterbegin", `<p class="ck-aviso">✅ Incluye la hoja de Registros (Trade In · Cancelación For Life). También quedó en Registros guardados.</p>`);
+    seccionIne(ov.querySelector(".bd"), nombre, reg ? blob : null);
     pag.toBlob(b => { const im = ov.querySelector("img"); if (im && b) { const u = URL.createObjectURL(b); im.src = u; im.onload = () => URL.revokeObjectURL(u); } }, "image/jpeg", .85);
     const bajar = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 20000); };
     ov.addEventListener("click", async e => {
