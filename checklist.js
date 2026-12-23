@@ -25,7 +25,7 @@
     cancel: { n: "Cancelación For Life", titulo: "Envío y recepción cancelación For Life", extra: ["COPIA INE Y TICKET DE CANCELACIÓN"] },
     fltrade: { n: "For Life comprado por Trade In", titulo: "Envío y recepción For Life comprado por Trade in", extra: ["COPIA INE Y TICKET DE DEVOLUCIÓN", "FORMATO VALOR RESIDUAL\nENTREGADO AL CLIENTE"] },
   };
-  const formatosDe = tipo => tipo === "iphone" ? Object.keys(FORMATOS) : ["trade", "cancel"];
+  const formatosDe = tipo => tipo === "iphone" ? Object.keys(FORMATOS) : ["trade", "cancel", "fltrade"];
   const formatoDe = (tipo, D) => { const k = formatosDe(tipo).includes(D.formato) ? D.formato : "trade"; return k === "trade" && tipo !== "iphone" ? Object.assign({}, FORMATOS.trade, { extra: [] }) : FORMATOS[k]; };
   function puntos(tipo, D) {
     const f = formatoDe(tipo, D), base = TIPOS[tipo].items;
@@ -104,16 +104,13 @@
     .ck-hint{ font-size:13px; opacity:.75; margin-bottom:10px; }
     .ck-use{ width:100%; border:0; border-radius:16px; padding:15px; font:inherit; font-size:17px; font-weight:800; background:#30d158; color:#000; } .ck-use:disabled{ background:#3a3a3c; color:#8e8e93; }`;
     st.textContent += `
-    .ck-w h2{ color:var(--ac,var(--text)); }
-    .ck-c{ border:1px solid color-mix(in srgb,var(--ac,#5e5ce6) 28%,transparent); border-left:5px solid var(--ac,#5e5ce6); background:color-mix(in srgb,var(--ac,#5e5ce6) 6%,var(--surface,#fff)); }
-    .ck-c>b.ck-t{ color:var(--ac,#5e5ce6); }
-    .ck-ban{ background:color-mix(in srgb,var(--ac,#5e5ce6) 16%,transparent); }
-    .ck-fms{ display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:0 0 14px; }
-    .ck-fms button,.ck-chips button{ border:1.5px solid color-mix(in srgb,var(--ac,#5e5ce6) 40%,transparent); background:color-mix(in srgb,var(--ac,#5e5ce6) 9%,var(--surface,#fff)); color:var(--text); border-radius:14px; font:inherit; font-weight:700; }
-    .ck-fms button{ padding:13px 8px; font-size:14px; } .ck-chips{ display:flex; flex-wrap:wrap; gap:7px; } .ck-chips button{ padding:9px 13px; font-size:14px; }
-    .ck-fms button.on,.ck-chips button.on{ background:var(--ac,#5e5ce6); border-color:transparent; color:#fff; }
-    .ck-aviso{ margin:0 0 12px; padding:10px 12px; border-radius:13px; background:rgba(31,168,106,.16); color:var(--text); font-size:13px; font-weight:600; }
-    .ck-w .ck-go[data-a="pdf"]{ background:var(--ac,#5e5ce6); }`;
+    .ck-fms{ display:grid; grid-template-columns:1fr 1fr; gap:4px; padding:4px; margin:0 0 14px; border-radius:16px; background:rgba(120,120,128,.14); }
+    .ck-fms button{ border:0; background:none; color:var(--text); border-radius:12px; font:inherit; font-size:14px; font-weight:700; padding:12px 8px; }
+    .ck-fms button.on{ background:var(--surface,#fff); box-shadow:0 2px 8px rgba(0,0,0,.16); }
+    .ck-chips{ display:flex; flex-wrap:wrap; gap:7px; }
+    .ck-chips button{ border:1px solid var(--ckb); background:none; color:var(--text); border-radius:12px; font:inherit; font-size:14px; font-weight:700; padding:9px 13px; }
+    .ck-chips button.on{ background:var(--text); border-color:var(--text); color:var(--bg,#fff); }
+    .ck-aviso{ margin:0 0 12px; padding:10px 12px; border-radius:13px; background:rgba(120,120,128,.14); color:var(--text); font-size:13px; font-weight:600; }`;
     document.head.appendChild(st);
   }
 
@@ -134,7 +131,7 @@
     w.style.setProperty("--ac", { iphone: "#2f6fe4", mac: "#1b8a9e", watch: "#d9486a", ipad: "#7a56c8" }[tipo]);
     const opts = (arr, sel, vacio) => (vacio != null ? `<option value="">${esc(vacio)}</option>` : "") + arr.map(v => `<option value="${esc(v)}"${v === sel ? " selected" : ""}>${esc(v)}</option>`).join("");
     const sv = () => guardar(tipo, D);
-    const fmSel = formatosDe(tipo).includes(D.formato) ? D.formato : "trade", esCancel = fmSel === "cancel", hayReg = esCancel && tipo !== "watch";
+    const fmSel = formatosDe(tipo).includes(D.formato) ? D.formato : "trade", hayReg = fmSel === "fltrade" && tipo !== "watch";
     const equipoTxt = () => D.otro ? D.eq.trim() : (D.lv || []).filter(Boolean).map(limpia).join(" · ");
 
     function pintaEquipo() {
@@ -142,8 +139,7 @@
       if (D.otro) { box.innerHTML = `<label class="ck-f">Equipo</label><input data-f="eq" value="${esc(D.eq)}" placeholder="Modelo y capacidad"><button type="button" class="ck-lnk" data-a="cat">← Elegir de la lista de Trade In</button>`; return; }
       const nv = niveles(T, D.lv), selects = nv.map((n, i) => {
         const o = n.ks.map(k => `<option value="${esc(k)}"${k === D.lv[i] ? " selected" : ""}>${esc(limpia(k))}</option>`).join("");
-        const sel = D.lv[i];
-        return `<label class="ck-f">${esc(n.etq)}</label><div class="ck-chips">${(sel ? [sel] : n.ks).map(k => `<button type="button" data-lv="${i}" data-v="${esc(k)}" class="${k === sel ? "on" : ""}">${esc(limpia(k))}${k === sel ? " ✎" : ""}</button>`).join("")}${i === 0 && !sel ? `<button type="button" data-a="otro">✎ Escribirlo a mano</button>` : ""}</div>`;
+        return `<label class="ck-f">${esc(n.etq)}</label><select data-lv="${i}">${i === 0 ? `<option value="__otro">✎ Escribirlo a mano</option>` : ""}<option value=""${D.lv[i] ? "" : " selected"}>Elige…</option>${o}</select>`;
       }).join("");
       box.innerHTML = selects || `<p class="ck-nt">Cargando los modelos de Trade In…</p><button type="button" class="ck-lnk" data-a="otro">✎ Escribirlo a mano</button>`;
     }
@@ -158,13 +154,13 @@
       <div class="ck-ban"><span>FECHA: ${fechaHoy()}</span><span>TIENDA: ${TIENDA}</span></div>
       <div class="ck-fms">${formatosDe(tipo).map(k => `<button type="button" data-fm="${k}" class="${k === fmSel ? "on" : ""}">${FORMATOS[k].n}</button>`).join("")}</div>
       ${hayReg ? `<p class="ck-aviso">✅ Al generar el PDF también se llena la hoja en Registros.</p>` : ""}
-      <div class="ck-c"><b class="ck-t">🔋 Condición de la batería</b><label class="ck-f">Porcentaje</label><input data-f="bat" inputmode="numeric" maxlength="3" value="${esc(D.bat)}" placeholder="Ej. 91"><p class="ck-nt">Sale en la fila 4 del checklist (mínimo 85%).</p></div>
-      <div class="ck-c"><b class="ck-t">📱 Equipo</b><div id="ckEq"></div></div>
-      <div class="ck-c"><b class="ck-t">🔎 Identificación</b>${scanRow("serie", "Número de serie", "Escribe o lee con la cámara")}${T.imei ? scanRow("imei1", "Número IMEI 1", "15 dígitos") + scanRow("imei2", "Número IMEI 2", "15 dígitos (si aplica)") : ""}</div>
-      <div class="ck-c"><b class="ck-t">👤 Cliente</b><label class="ck-f">Nombre del cliente</label><input data-f="nombre" value="${esc(D.nombre)}" placeholder="Nombre completo"><div class="ck-r"><div><label class="ck-f">Número cel</label><input data-f="cel" type="tel" inputmode="tel" value="${esc(D.cel)}" placeholder="10 dígitos"></div><div><label class="ck-f">RFC</label><input data-f="rfc" value="${esc(D.rfc)}" placeholder="RFC" autocapitalize="characters" autocomplete="off"></div></div><label class="ck-f">Correo electrónico</label><input data-f="correo" type="email" inputmode="email" value="${esc(D.correo)}" placeholder="correo@ejemplo.com" autocapitalize="none" autocomplete="off" spellcheck="false"></div>
-      <div class="ck-c"><b class="ck-t">✍️ Firmas</b><label class="ck-f">Gerente</label><div id="ckGer"></div><label class="ck-f">Asesor</label><input data-f="asesor" value="${esc(D.asesor)}" placeholder="Tu nombre">
+      <div class="ck-c"><b class="ck-t">Condición de la batería</b><label class="ck-f">Porcentaje</label><input data-f="bat" inputmode="numeric" maxlength="3" value="${esc(D.bat)}" placeholder="Ej. 91"><p class="ck-nt">Sale en la fila 4 del checklist (mínimo 85%).</p></div>
+      <div class="ck-c"><b class="ck-t">Equipo</b><div id="ckEq"></div></div>
+      <div class="ck-c"><b class="ck-t">Identificación</b>${scanRow("serie", "Número de serie", "Escribe o lee con la cámara")}${T.imei ? scanRow("imei1", "Número IMEI 1", "15 dígitos") + scanRow("imei2", "Número IMEI 2", "15 dígitos (si aplica)") : ""}</div>
+      <div class="ck-c"><b class="ck-t">Cliente</b><label class="ck-f">Nombre del cliente</label><input data-f="nombre" value="${esc(D.nombre)}" placeholder="Nombre completo"><div class="ck-r"><div><label class="ck-f">Número cel</label><input data-f="cel" type="tel" inputmode="tel" value="${esc(D.cel)}" placeholder="10 dígitos"></div><div><label class="ck-f">RFC</label><input data-f="rfc" value="${esc(D.rfc)}" placeholder="RFC" autocapitalize="characters" autocomplete="off"></div></div><label class="ck-f">Correo electrónico</label><input data-f="correo" type="email" inputmode="email" value="${esc(D.correo)}" placeholder="correo@ejemplo.com" autocapitalize="none" autocomplete="off" spellcheck="false"></div>
+      <div class="ck-c"><b class="ck-t">Firmas</b><label class="ck-f">Gerente</label><div id="ckGer"></div><label class="ck-f">Asesor</label><input data-f="asesor" value="${esc(D.asesor)}" placeholder="Tu nombre">
         <label class="ck-f">Firma del asesor</label><canvas class="ck-sig" id="ckSig"></canvas><button type="button" class="ck-lnk" data-a="borrarfirma">Borrar firma</button></div>
-      ${hayReg ? `<div class="ck-c"><b class="ck-t">📄 Datos para Registros</b><label class="ck-f">Fecha de compra</label><input data-f="fcompra" type="date" value="${esc(D.fcompra)}"><label class="ck-f">Firma del cliente</label><canvas class="ck-sig" id="ckSigC"></canvas><button type="button" class="ck-lnk" data-a="borrarcli">Borrar firma</button></div>` : ""}
+      ${hayReg ? `<div class="ck-c"><b class="ck-t">Datos para Registros</b><label class="ck-f">Fecha de compra</label><input data-f="fcompra" type="date" value="${esc(D.fcompra)}"><label class="ck-f">Firma del cliente</label><canvas class="ck-sig" id="ckSigC"></canvas><button type="button" class="ck-lnk" data-a="borrarcli">Borrar firma</button></div>` : ""}
       <button type="button" class="ck-go" data-a="pdf">Generar PDF</button><button type="button" class="ck-go s" data-a="limpiar">Limpiar formulario</button>
       <p class="ck-nt">Se guarda solo en este teléfono mientras lo llenas.</p>`;
     pintaEquipo(); pintaGer();
@@ -206,8 +202,6 @@
       sv();
     });
     w.addEventListener("click", e => {
-      const lv = e.target.closest("button[data-lv]");
-      if (lv) { const i = +lv.dataset.lv, v = lv.dataset.v, quitar = D.lv[i] === v; D.lv = D.lv.slice(0, i); if (!quitar) D.lv[i] = v; pintaEquipo(); sv(); return; }
       const ger = e.target.closest("[data-ger]"); if (ger) { D.gerente = D.gerente === ger.dataset.ger ? "" : ger.dataset.ger; pintaGer(); sv(); return; }
       const fm = e.target.closest("[data-fm]"); if (fm) { D.formato = fm.dataset.fm; sv(); const y = window.scrollY; w.replaceWith(window.buildChecklistForm(tipo)); window.scrollTo(0, y); return; }
       const sc = e.target.closest("[data-sc]"); if (sc) { escanear(sc.dataset.sc, w.querySelector(`[data-f="${sc.dataset.sc}"]`), v => { D[sc.dataset.sc] = v; sv(); }); return; }
@@ -237,7 +231,7 @@
       try {
         const D2 = Object.assign({}, D, { equipo: equipoTxt() });
         const cvp = await dibujar(tipo, D2); let blob = await hacerPdf(cvp), reg = false;
-        if (formatoDe(tipo, D) === FORMATOS.cancel && tipo !== "watch") {
+        if (formatoDe(tipo, D) === FORMATOS.fltrade && tipo !== "watch") {
           try { blob = await unirPdf([blob, await crearRegistro()]); reg = true; }
           catch (er) { alert("El checklist sí se generó, pero la hoja de Registros no: " + (er && er.message || er)); }
         }
