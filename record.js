@@ -30,8 +30,20 @@
     try { const j = JSON.stringify(d); localStorage.setItem(KEY, j); localStorage.setItem(BKEY, j); } catch (e) {}
     try { programaSubida(20000); } catch (e) {}
   }
-  ITEMS.duo = { n: "iPhone Duo (solo reporte)", p: 0 };   // marca para Gerencia → Reporte ventas: no da puntos
   window.ishopRecordItems = ITEMS;
+
+  // Al anotar estos productos sale un menú para elegir el modelo. Las mismas filas salen en Gerencia → Reporte ventas.
+  const MODELOS = {
+    iphone: ["iPhone 18 Pro Max", "iPhone 18 Pro", "iPhone Duo", "iPhone 17 Pro Max", "iPhone 17 Pro", "iPhone 17", "iPhone 17e", "iPhone Air", "iPhone 16", "iPhone 15", "iPhone EOL."],
+    watch: ["Watch Ultra 4", "Watch Ultra 3", "Watch Serie 12", "Watch Serie 12 + CELL", "Watch SE 3", "Watch SE 3 + CELL", "WATCH EOL."],
+    mac: ["MacBook Neo", "MacBook Air", "MacBook Pro", "Mac mini", "iMac", "Mac Studio", "Estudio Display", "Mac EOL"],
+    ipad: ["iPad Pro", "iPad Air M4", "iPad Air", "iPad 11", "iPad mini", "iPad EOL"],
+  };
+  window.ishopModelos = MODELOS;
+  // Buyback = Trade In: se pregunta de qué equipo fue. [clave para el reporte, texto del botón]
+  const BUYBACK = [["bb-iphone", "iPhone"], ["bb-ipad", "iPad"], ["bb-mac", "Mac"], ["bb-watch", "Apple Watch"]];
+  const opciones = id => id === "buyback" ? BUYBACK : (MODELOS[id] || []).map(m => [m, m]);
+  const nombreModelo = m => { const b = BUYBACK.find(x => x[0] === m); return b ? b[1] : m; };
 
   /* Resumen de la semana para Administración → Puntos.
      Sube SOLO los totales de esta persona (7 números + conteos) a un documento por semana, con 1 escritura
@@ -42,12 +54,12 @@
   async function subir() {
     if (typeof window.ishopLimSet !== "function") return;
     const nom = miNombre(); if (!nom) return;
-    const wk = key(weekStart(0)), log = load()[wk] || [], dia = [0, 0, 0, 0, 0, 0, 0], it = {};
-    log.forEach(e => { if (e && e.d >= 0 && e.d < 7) { dia[e.d] += e.p; (it[e.i] = it[e.i] || [0, 0, 0, 0, 0, 0, 0])[e.d]++; } });
-    const sig = JSON.stringify([wk, nom, dia, it]);
+    const wk = key(weekStart(0)), log = load()[wk] || [], dia = [0, 0, 0, 0, 0, 0, 0], it = {}, md = {};
+    log.forEach(e => { if (e && e.d >= 0 && e.d < 7) { dia[e.d] += e.p; (it[e.i] = it[e.i] || [0, 0, 0, 0, 0, 0, 0])[e.d]++; if (e.m) (md[e.m] = md[e.m] || [0, 0, 0, 0, 0, 0, 0])[e.d]++; } });
+    const sig = JSON.stringify([wk, nom, dia, it, md]);
     try { if (localStorage.getItem(UPKEY) === sig) return; } catch (e) {}
     const k = norm(nom).replace(/ /g, "_"); if (!k) return;
-    try { await window.ishopLimSet("puntos_" + wk, { [k]: { n: nom, dia, it: JSON.stringify(it), ts: Date.now() } }); try { localStorage.setItem(UPKEY, sig); } catch (e) {} } catch (e) {}
+    try { await window.ishopLimSet("puntos_" + wk, { [k]: { n: nom, dia, it: JSON.stringify(it), md: JSON.stringify(md), ts: Date.now() } }); try { localStorage.setItem(UPKEY, sig); } catch (e) {} } catch (e) {}
   }
   setTimeout(() => programaSubida(0), 8000); setTimeout(() => programaSubida(0), 45000);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") programaSubida(3000); });
@@ -122,9 +134,6 @@
   .rc-lin{ display:flex; align-items:center; gap:8px; padding:7px 0; border-top:1px solid var(--border); font-size:14px; }
   .rc-lin span{ flex:1; min-width:0; } .rc-lin span small{ display:block; font-size:11px; color:var(--text-secondary); }
   .rc-lin select{ max-width:46%; font:inherit; font-size:16px; padding:4px; border-radius:8px; border:1px solid var(--border); background:var(--surface); color:var(--text); }
-  .rc-duo{ float:right; display:inline-flex; gap:6px; margin-top:-5px; text-transform:none; letter-spacing:0; }
-  .rc-duo button{ border:1px solid rgba(31,168,106,.5); border-radius:10px; background:none; color:var(--text); font:inherit; font-size:13px; font-weight:600; padding:5px 11px; }
-  .rc-duo button.has{ background:#1fa86a; color:#fff; }
   .rc-marcas{ margin:0 0 9px; } .rc-marcas:empty{ display:none; }
   .rc-marcas small{ display:block; font-size:12px; color:var(--text-secondary); margin:0 2px 6px; }
   .rc-marcas>div{ display:flex; flex-wrap:wrap; gap:6px; }
@@ -132,6 +141,12 @@
   .rc-marca button{ border:none; background:none; color:var(--text); font:inherit; font-size:13px; font-weight:600; padding:9px 11px; }
   .rc-marca.has{ background:#1fa86a; } .rc-marca.has button{ color:#fff; }
   .rc-marca button+button{ background:rgba(0,0,0,.25); font-size:18px; padding:4px 12px; }
+  .rc-hoja{ position:fixed; inset:0; z-index:100006; display:flex; align-items:flex-end; justify-content:center; background:rgba(0,0,0,.45); }
+  .rc-hoja>div{ width:100%; max-width:480px; max-height:85%; overflow-y:auto; border-radius:22px 22px 0 0; background:var(--bg,#fff); color:var(--text); padding:16px 14px calc(env(safe-area-inset-bottom,0px) + 14px); box-sizing:border-box; }
+  .rc-hoja h3{ margin:0 0 12px; font-size:17px; text-align:center; }
+  .rc-ops{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .rc-ops button,.rc-cancel{ min-height:50px; border-radius:14px; border:1px solid var(--border); background:var(--surface); color:var(--text); font:inherit; font-size:15px; font-weight:650; padding:8px; }
+  .rc-cancel{ width:100%; margin-top:10px; color:var(--text-secondary); }
   .rc-undobar{ position:sticky; bottom:calc(var(--safe-bottom) + 8px); margin-top:18px; z-index:5; }
   .rc-undo{ width:100%; padding:16px; border-radius:18px; border:none; font:inherit; font-size:16px; font-weight:750; color:#fff;
     background:linear-gradient(135deg,#ff9f0a,#ff3b30); box-shadow:0 10px 24px rgba(255,59,48,.38), inset 0 1px 0 rgba(255,255,255,.3); }
@@ -223,7 +238,7 @@
         <div class="rc-stat dayc"><small class="rc-daylbl">Hoy</small><b class="rc-day-tot">0</b></div>
       </div>
       <div class="rc-days"></div>
-      ${CATS.map(c => `<div class="rc-cat" style="--c1:${c.c[0]};--c2:${c.c[1]}">${c.n}${c.n === "iPhone" ? `<span class="rc-duo"></span>` : ""}</div>${c.n === "iPhone" ? `<div class="rc-marcas"></div>` : ""}<div class="rc-grid" style="--c1:${c.c[0]};--c2:${c.c[1]}">${c.it.map(x =>
+      ${CATS.map(c => `<div class="rc-cat" style="--c1:${c.c[0]};--c2:${c.c[1]}">${c.n}</div>${c.n === "iPhone" ? `<div class="rc-marcas"></div>` : ""}<div class="rc-grid" style="--c1:${c.c[0]};--c2:${c.c[1]}">${c.it.map(x =>
         `<button class="rc-tile" data-i="${x[0]}"><span class="rc-n">${x[1]}</span><span class="rc-p">+${x[2]} pts</span><span class="rc-c"></span><span class="rc-m" data-m="${x[0]}" role="button" aria-label="Quitar uno">−</span></button>`
       ).join("")}</div>`).join("")}
       <div class="rc-undobar"><button class="rc-undo off">Nada que deshacer</button></div>`;
@@ -286,9 +301,6 @@
         daysEl.appendChild(b);
       }
 
-      const nd = cnt.duo || 0;
-      $(".rc-duo").innerHTML = `<button type="button" data-duo="1" class="${nd ? "has" : ""}">iPhone Duo${nd ? " · " + nd : ""}</button>${nd ? `<button type="button" class="rc-m-duo" data-duo="-1" aria-label="Quitar un iPhone Duo">−</button>` : ""}`;
-
       tiles.forEach(t => {
         const n = cnt[t.dataset.i] || 0;
         t.classList.toggle("has", n > 0);
@@ -297,13 +309,35 @@
 
       if (log.length) {
         const last = log[log.length - 1];
-        const nm = ITEMS[last.i] ? ITEMS[last.i].n : last.i;
-        undo.textContent = "↶  Deshacer: " + nm + (last.p ? " (−" + last.p + ")" : "");
+        const nm = (ITEMS[last.i] ? ITEMS[last.i].n : last.i) + (last.m ? " · " + nombreModelo(last.m) : "");
+        undo.textContent = "↶  Deshacer: " + nm + " (−" + last.p + ")";
         undo.classList.remove("off");
       } else {
         undo.textContent = "Nada que deshacer";
         undo.classList.add("off");
       }
+    }
+
+    function anota(id, t, modelo) {
+      const d = load(), k = key(weekStart(off)), venta = { i: id, d: day, p: ITEMS[id].p, t: Date.now() };
+      if (modelo) venta.m = modelo;
+      (d[k] = d[k] || []).push(venta);
+      save(d);
+      update();
+      t.classList.remove("pop"); void t.offsetWidth; t.classList.add("pop");
+    }
+    function eligeModelo(id, t, ops) {
+      const h = document.createElement("div");
+      h.className = "rc-hoja";
+      h.innerHTML = `<div><h3>${id === "buyback" ? "¿De qué equipo fue el Trade In?" : "¿Qué " + ITEMS[id].n + " vendiste?"}</h3>
+        <div class="rc-ops">${ops.map((o, n) => `<button type="button" data-o="${n}">${o[1]}</button>`).join("")}</div>
+        <button type="button" class="rc-cancel">Cancelar</button></div>`;
+      h.addEventListener("click", e => {
+        const b = e.target.closest("[data-o]");
+        if (b) { h.remove(); anota(id, t, ops[+b.dataset.o][0]); }
+        else if (e.target === h || e.target.closest(".rc-cancel")) h.remove();
+      });
+      document.body.appendChild(h);
     }
 
     wrap.addEventListener("change", e => {
@@ -322,14 +356,6 @@
       if (e.target.closest("[data-com]")) { comAbierto = !comAbierto; update(); return; }
       const per = e.target.closest("[data-per]");
       if (per) { comPer = per.dataset.per; update(); return; }
-      const duo = e.target.closest("[data-duo]");
-      if (duo) {   // marca de iPhone Duo (0 puntos): el iPhone se anota aparte, como siempre
-        const d = load(), k = key(weekStart(off)), arr = d[k] || (d[k] = []);
-        if (+duo.dataset.duo > 0) arr.push({ i: "duo", d: day, p: 0, t: Date.now() });
-        else for (let n = arr.length - 1; n >= 0; n--) if (arr[n].i === "duo" && arr[n].d === day) { arr.splice(n, 1); break; }
-        if (!arr.length) delete d[k];
-        save(d); update(); programaSubida(20000); return;
-      }
       const mb = e.target.closest(".rc-m");
       if (mb) {   // "−": quita UNA venta de ese producto (la más reciente del día que estás viendo)
         e.stopPropagation();
@@ -349,11 +375,9 @@
       if (t) {
         const it = ITEMS[t.dataset.i];
         if (!it) return;
-        const d = load(), k = key(weekStart(off));
-        (d[k] = d[k] || []).push({ i: t.dataset.i, d: day, p: it.p, t: Date.now() });
-        save(d);
-        update();
-        t.classList.remove("pop"); void t.offsetWidth; t.classList.add("pop");
+        const ops = opciones(t.dataset.i);
+        if (ops.length) eligeModelo(t.dataset.i, t, ops);
+        else anota(t.dataset.i, t);
         return;
       }
       const dd = e.target.closest("[data-d]");

@@ -1132,26 +1132,26 @@
 
   /* ------------------------------ Gerencia → Reporte de ventas ------------------------------
      Arma la hoja de gerencia como imagen. Suma lo que anota cada vendedor en Récord (documentos puntos_<semana>).
-     Récord no guarda modelo, apartados ni monto: esas casillas se llenan a mano (tocándolas) y quedan en este teléfono. */
+     Récord no guarda apartados, monto ni el detalle de audio: esas casillas se llenan a mano (tocándolas) y quedan en este teléfono. */
   const REP_TIENDA = "2665 - iShop Morelia";
   // [etiqueta, fondo negro, clave de la casilla, concepto de Récord que la llena sola, [etiqueta lateral, clave, concepto]]
-  const REP_SEC = [
+  const repSec = (mod = window.ishopModelos || {}) => [
     { lado: 4, r: [["Apartados iPhone Duo",1,"ap-duo"],["Apartados 18 Pro",1,"ap-18p"],["Apartados 18 Pro Max",1,"ap-18pm"],["Switch up",1,"switch","switch"],
-      ["iPhone for life",1,"fl-iphone","flg-iphone",["Buyback","bb-iphone","buyback"]],["iPhone total",1,"t-iphone","iphone",["AC+","ac-iphone","ac-ios"]],
-      ...["iPhone 18 Pro Max","iPhone 18 Pro","iPhone Duo","iPhone 17 Pro Max","iPhone 17 Pro","iPhone 17","iPhone 17e","iPhone Air","iPhone 16","iPhone 15","iPhone EOL."].map(n => [n,0,n,n === "iPhone Duo" ? "duo" : ""])] },
-    { r: [["Apartados Watch S12",1,"ap-s12"],["Apartados Watch Ultra 4",1,"ap-u4"],["Watch for life",1,"fl-watch","flg-watch",["Buy back","bb-watch"]],["Apple Watch",1,"t-watch","watch",["AC+","ac-watch","ac-watch"]],
-      ...["Watch Ultra 4","Watch Ultra 3","Watch Serie 12","Watch Serie 12 + CELL","Watch SE 3","Watch SE 3 + CELL","WATCH EOL."].map(n => [n,0,n])] },
-    { r: [["Apartado Macbook Neo",1,"ap-neo"],["Apartado MacBook Pro M6",1,"ap-mbp"],["Apartado MacBook Air M5",1,"ap-mba"],["Mac for life",1,"fl-mac","flg-mac",["Buy back","bb-mac"]],["Mac",1,"t-mac","mac",["AC+","ac-mac","ac-mac"]],
-      ...["MacBook Neo","MacBook Air","MacBook Pro","Mac mini","iMac","Mac Studio","Estudio Display","Mac EOL"].map(n => [n,0,n])] },
-    { lado: 1, r: [["Apartado iPad mini (oled)",1,"ap-mini"],["iPad for life",1,"fl-ipad","flg-ipad",["Buy back","bb-ipad"]],["iPad",1,"t-ipad","ipad",["AC+","ac-ipad","ac-ipad"]],
-      ...["iPad Pro","iPad Air M4","iPad Air","iPad 11","iPad mini","iPad EOL"].map(n => [n,0,n])] },
+      ["iPhone for life",1,"fl-iphone","flg-iphone",["Buyback","bb-iphone","bb-iphone"]],["iPhone total",1,"t-iphone","iphone",["AC+","ac-iphone","ac-ios"]],
+      ...(mod.iphone || []).map(n => [n,0,n,n])] },
+    { r: [["Apartados Watch S12",1,"ap-s12"],["Apartados Watch Ultra 4",1,"ap-u4"],["Watch for life",1,"fl-watch","flg-watch",["Buy back","bb-watch","bb-watch"]],["Apple Watch",1,"t-watch","watch",["AC+","ac-watch","ac-watch"]],
+      ...(mod.watch || []).map(n => [n,0,n,n])] },
+    { r: [["Apartado Macbook Neo",1,"ap-neo"],["Apartado MacBook Pro M6",1,"ap-mbp"],["Apartado MacBook Air M5",1,"ap-mba"],["Mac for life",1,"fl-mac","flg-mac",["Buy back","bb-mac","bb-mac"]],["Mac",1,"t-mac","mac",["AC+","ac-mac","ac-mac"]],
+      ...(mod.mac || []).map(n => [n,0,n,n])] },
+    { lado: 1, r: [["Apartado iPad mini (oled)",1,"ap-mini"],["iPad for life",1,"fl-ipad","flg-ipad",["Buy back","bb-ipad","bb-ipad"]],["iPad",1,"t-ipad","ipad",["AC+","ac-ipad","ac-ipad"]],
+      ...(mod.ipad || []).map(n => [n,0,n,n])] },
     { r: [["Apartados AirPods 5",1,"ap-air5"],["Home Pod",1,"homepod"],["HomePod MINI",1,"homepodmini",null,["AC+","ac-homepod"]],["AirPods Pro y Max",1,"airpodspro",null,["AC+ AirPods","ac-airpods"]],
       ["Apple TV",1,"appletv",null,["AC+","ac-tv"]],["Asesorias",1,"asesorias","asesorias"],["TOTAL AC+",1,"ac-total"]] },
   ];
   const repDia = d => d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate());
   function repValores(sum, man) {
     const v = {};
-    REP_SEC.forEach(s => s.r.forEach(([, , k, c, l]) => {
+    repSec().forEach(s => s.r.forEach(([, , k, c, l]) => {
       v[k] = c ? sum[c] || 0 : "";
       if (l) v[l[1]] = l[2] ? sum[l[2]] || 0 : "";
     }));
@@ -1164,7 +1164,7 @@
   }
   function repDibuja(v, marcar, manual) {
     const S = 5, W = 233, X = [0, 113, 154, 209, 233], FILA = 19.6, TOP = 52, M = 8;
-    const H = TOP + REP_SEC.reduce((a, s) => a + s.r.length * FILA, 0);
+    const H = TOP + repSec().reduce((a, s) => a + s.r.length * FILA, 0);
     const cv = document.createElement("canvas"); cv.width = (W + M * 2) * S; cv.height = Math.ceil((H + M * 2) * S);
     const g = cv.getContext("2d"), zonas = [];
     g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height); g.scale(S, S); g.translate(M, M);
@@ -1185,7 +1185,7 @@
     texto("VENTAS", X[1] / 2, 30, "#fff", true);
     celda("ventas", X[1], 19, X[3] - X[1], TOP - 19, "$" + (+v.ventas || 0).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
     let y = TOP;
-    REP_SEC.forEach(s => {
+    repSec().forEach(s => {
       const y0 = y;
       if (s.lado) caja(X[2], y0, X[3] - X[2], s.lado * FILA, "#000");
       s.r.forEach(([n, negro, k, , l]) => {
@@ -1237,7 +1237,7 @@
     const img = body.querySelector("img"), go = body.querySelector("#rpGo"), goPdf = body.querySelector("#rpPdf"), nota = body.querySelector("#rpNota");
     function pinta() {
       let man = {}; try { man = JSON.parse(localStorage.getItem(manKey())) || {}; } catch (_) {}
-      const v = repValores(sum, man), manual = k => !/^iPhone /.test(k) && (v[k] === "" || (k === "ventas" && !v.ventas));   // los modelos de iPhone no se anotan: van juntos en el total
+      const v = repValores(sum, man), manual = k => v[k] === "" || (k === "ventas" && !v.ventas);
       const vista = repDibuja(v, true, manual); zonas = vista.zonas; img.src = vista.cv.toDataURL("image/png");
       archivo = pdf = null; go.disabled = goPdf.disabled = true; const t = ++version, nombre = "Ventas_" + periodo();
       repDibuja(v, false, manual).cv.toBlob(async b => {
@@ -1262,13 +1262,16 @@
       Object.values((d !== "timeout" && d) || {}).forEach(p => {
         if (!p || !p.it) return;
         let it = {}; try { it = JSON.parse(p.it); } catch (_) {}
+        let md = {}; try { md = JSON.parse(p.md || "{}"); } catch (_) {}
         let suyas = 0;
-        Object.entries(it).forEach(([id, dias]) => {
+        Object.entries(Object.assign({}, it, md)).forEach(([id, dias]) => {
           const n = modo === "dia" ? +dias[fecha.getDay()] || 0 : dias.reduce((a, b) => a + (+b || 0), 0);
           sum[id] = (sum[id] || 0) + n; suyas += n;
         });
         if (suyas) quien.push(p.n || "?");
       });
+      // Buyback anotado sin equipo (antes de este cambio) cuenta como iPhone
+      sum["bb-iphone"] = Math.max(0, (sum.buyback || 0) - (sum["bb-ipad"] || 0) - (sum["bb-mac"] || 0) - (sum["bb-watch"] || 0));
       pinta();
     }
     body.querySelectorAll(".rp-seg button").forEach(b => b.addEventListener("click", () => { modo = b.dataset.m; carga(); }));
