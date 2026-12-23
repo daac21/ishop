@@ -30,6 +30,7 @@
     try { const j = JSON.stringify(d); localStorage.setItem(KEY, j); localStorage.setItem(BKEY, j); } catch (e) {}
     try { programaSubida(20000); } catch (e) {}
   }
+  ITEMS.duo = { n: "iPhone Duo (solo reporte)", p: 0 };   // marca para Gerencia → Reporte ventas: no da puntos
   window.ishopRecordItems = ITEMS;
 
   /* Resumen de la semana para Administración → Puntos.
@@ -121,6 +122,9 @@
   .rc-lin{ display:flex; align-items:center; gap:8px; padding:7px 0; border-top:1px solid var(--border); font-size:14px; }
   .rc-lin span{ flex:1; min-width:0; } .rc-lin span small{ display:block; font-size:11px; color:var(--text-secondary); }
   .rc-lin select{ max-width:46%; font:inherit; font-size:16px; padding:4px; border-radius:8px; border:1px solid var(--border); background:var(--surface); color:var(--text); }
+  .rc-duo{ float:right; display:inline-flex; gap:6px; margin-top:-5px; text-transform:none; letter-spacing:0; }
+  .rc-duo button{ border:1px solid rgba(31,168,106,.5); border-radius:10px; background:none; color:var(--text); font:inherit; font-size:13px; font-weight:600; padding:5px 11px; }
+  .rc-duo button.has{ background:#1fa86a; color:#fff; }
   .rc-marcas{ margin:0 0 9px; } .rc-marcas:empty{ display:none; }
   .rc-marcas small{ display:block; font-size:12px; color:var(--text-secondary); margin:0 2px 6px; }
   .rc-marcas>div{ display:flex; flex-wrap:wrap; gap:6px; }
@@ -219,7 +223,7 @@
         <div class="rc-stat dayc"><small class="rc-daylbl">Hoy</small><b class="rc-day-tot">0</b></div>
       </div>
       <div class="rc-days"></div>
-      ${CATS.map(c => `<div class="rc-cat" style="--c1:${c.c[0]};--c2:${c.c[1]}">${c.n}</div>${c.n === "iPhone" ? `<div class="rc-marcas"></div>` : ""}<div class="rc-grid" style="--c1:${c.c[0]};--c2:${c.c[1]}">${c.it.map(x =>
+      ${CATS.map(c => `<div class="rc-cat" style="--c1:${c.c[0]};--c2:${c.c[1]}">${c.n}${c.n === "iPhone" ? `<span class="rc-duo"></span>` : ""}</div>${c.n === "iPhone" ? `<div class="rc-marcas"></div>` : ""}<div class="rc-grid" style="--c1:${c.c[0]};--c2:${c.c[1]}">${c.it.map(x =>
         `<button class="rc-tile" data-i="${x[0]}"><span class="rc-n">${x[1]}</span><span class="rc-p">+${x[2]} pts</span><span class="rc-c"></span><span class="rc-m" data-m="${x[0]}" role="button" aria-label="Quitar uno">−</span></button>`
       ).join("")}</div>`).join("")}
       <div class="rc-undobar"><button class="rc-undo off">Nada que deshacer</button></div>`;
@@ -282,6 +286,9 @@
         daysEl.appendChild(b);
       }
 
+      const nd = cnt.duo || 0;
+      $(".rc-duo").innerHTML = `<button type="button" data-duo="1" class="${nd ? "has" : ""}">iPhone Duo${nd ? " · " + nd : ""}</button>${nd ? `<button type="button" class="rc-m-duo" data-duo="-1" aria-label="Quitar un iPhone Duo">−</button>` : ""}`;
+
       tiles.forEach(t => {
         const n = cnt[t.dataset.i] || 0;
         t.classList.toggle("has", n > 0);
@@ -291,7 +298,7 @@
       if (log.length) {
         const last = log[log.length - 1];
         const nm = ITEMS[last.i] ? ITEMS[last.i].n : last.i;
-        undo.textContent = "↶  Deshacer: " + nm + " (−" + last.p + ")";
+        undo.textContent = "↶  Deshacer: " + nm + (last.p ? " (−" + last.p + ")" : "");
         undo.classList.remove("off");
       } else {
         undo.textContent = "Nada que deshacer";
@@ -315,6 +322,14 @@
       if (e.target.closest("[data-com]")) { comAbierto = !comAbierto; update(); return; }
       const per = e.target.closest("[data-per]");
       if (per) { comPer = per.dataset.per; update(); return; }
+      const duo = e.target.closest("[data-duo]");
+      if (duo) {   // marca de iPhone Duo (0 puntos): el iPhone se anota aparte, como siempre
+        const d = load(), k = key(weekStart(off)), arr = d[k] || (d[k] = []);
+        if (+duo.dataset.duo > 0) arr.push({ i: "duo", d: day, p: 0, t: Date.now() });
+        else for (let n = arr.length - 1; n >= 0; n--) if (arr[n].i === "duo" && arr[n].d === day) { arr.splice(n, 1); break; }
+        if (!arr.length) delete d[k];
+        save(d); update(); programaSubida(20000); return;
+      }
       const mb = e.target.closest(".rc-m");
       if (mb) {   // "−": quita UNA venta de ese producto (la más reciente del día que estás viendo)
         e.stopPropagation();

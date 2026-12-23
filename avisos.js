@@ -1130,6 +1130,176 @@
   }
 
 
+  /* ------------------------------ Gerencia → Reporte de ventas ------------------------------
+     Arma la hoja de gerencia como imagen. Suma lo que anota cada vendedor en Récord (documentos puntos_<semana>).
+     Récord no guarda modelo, apartados ni monto: esas casillas se llenan a mano (tocándolas) y quedan en este teléfono. */
+  const REP_TIENDA = "2665 - iShop Morelia";
+  // [etiqueta, fondo negro, clave de la casilla, concepto de Récord que la llena sola, [etiqueta lateral, clave, concepto]]
+  const REP_SEC = [
+    { lado: 4, r: [["Apartados iPhone Duo",1,"ap-duo"],["Apartados 18 Pro",1,"ap-18p"],["Apartados 18 Pro Max",1,"ap-18pm"],["Switch up",1,"switch","switch"],
+      ["iPhone for life",1,"fl-iphone","flg-iphone",["Buyback","bb-iphone","buyback"]],["iPhone total",1,"t-iphone","iphone",["AC+","ac-iphone","ac-ios"]],
+      ...["iPhone 18 Pro Max","iPhone 18 Pro","iPhone Duo","iPhone 17 Pro Max","iPhone 17 Pro","iPhone 17","iPhone 17e","iPhone Air","iPhone 16","iPhone 15","iPhone EOL."].map(n => [n,0,n,n === "iPhone Duo" ? "duo" : ""])] },
+    { r: [["Apartados Watch S12",1,"ap-s12"],["Apartados Watch Ultra 4",1,"ap-u4"],["Watch for life",1,"fl-watch","flg-watch",["Buy back","bb-watch"]],["Apple Watch",1,"t-watch","watch",["AC+","ac-watch","ac-watch"]],
+      ...["Watch Ultra 4","Watch Ultra 3","Watch Serie 12","Watch Serie 12 + CELL","Watch SE 3","Watch SE 3 + CELL","WATCH EOL."].map(n => [n,0,n])] },
+    { r: [["Apartado Macbook Neo",1,"ap-neo"],["Apartado MacBook Pro M6",1,"ap-mbp"],["Apartado MacBook Air M5",1,"ap-mba"],["Mac for life",1,"fl-mac","flg-mac",["Buy back","bb-mac"]],["Mac",1,"t-mac","mac",["AC+","ac-mac","ac-mac"]],
+      ...["MacBook Neo","MacBook Air","MacBook Pro","Mac mini","iMac","Mac Studio","Estudio Display","Mac EOL"].map(n => [n,0,n])] },
+    { lado: 1, r: [["Apartado iPad mini (oled)",1,"ap-mini"],["iPad for life",1,"fl-ipad","flg-ipad",["Buy back","bb-ipad"]],["iPad",1,"t-ipad","ipad",["AC+","ac-ipad","ac-ipad"]],
+      ...["iPad Pro","iPad Air M4","iPad Air","iPad 11","iPad mini","iPad EOL"].map(n => [n,0,n])] },
+    { r: [["Apartados AirPods 5",1,"ap-air5"],["Home Pod",1,"homepod"],["HomePod MINI",1,"homepodmini",null,["AC+","ac-homepod"]],["AirPods Pro y Max",1,"airpodspro",null,["AC+ AirPods","ac-airpods"]],
+      ["Apple TV",1,"appletv",null,["AC+","ac-tv"]],["Asesorias",1,"asesorias","asesorias"],["TOTAL AC+",1,"ac-total"]] },
+  ];
+  const repDia = d => d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate());
+  function repValores(sum, man) {
+    const v = {};
+    REP_SEC.forEach(s => s.r.forEach(([, , k, c, l]) => {
+      v[k] = c ? sum[c] || 0 : "";
+      if (l) v[l[1]] = l[2] ? sum[l[2]] || 0 : "";
+    }));
+    v.ventas = 0; Object.assign(v, man);
+    if (man["ac-total"] === undefined) {   // AC+ AirPods/HomePod/TV se anota junto: no se cuenta dos veces si además se reparte a mano
+      const n = k => +v[k] || 0;
+      v["ac-total"] = n("ac-iphone") + n("ac-watch") + n("ac-mac") + n("ac-ipad") + Math.max(sum["ac-airpods"] || 0, n("ac-homepod") + n("ac-airpods") + n("ac-tv"));
+    }
+    return v;
+  }
+  function repDibuja(v, marcar, manual) {
+    const S = 5, W = 233, X = [0, 113, 154, 209, 233], FILA = 19.6, TOP = 52, M = 8;
+    const H = TOP + REP_SEC.reduce((a, s) => a + s.r.length * FILA, 0);
+    const cv = document.createElement("canvas"); cv.width = (W + M * 2) * S; cv.height = Math.ceil((H + M * 2) * S);
+    const g = cv.getContext("2d"), zonas = [];
+    g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height); g.scale(S, S); g.translate(M, M);
+    const caja = (x, y, w, h, color) => { g.fillStyle = color; g.fillRect(x, y, w, h); };
+    const linea = (x1, y1, x2, y2, ancho, color) => { g.strokeStyle = color || "#000"; g.lineWidth = ancho || .6; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); };
+    const texto = (t, x, y, color, centro, tam, max) => {
+      g.fillStyle = color; g.textAlign = centro ? "center" : "left"; g.textBaseline = "middle";
+      g.font = `700 ${tam || 7.6}px -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif`; g.fillText(t, x, y, max);
+    };
+    const celda = (k, x, y, w, h, t) => {
+      zonas.push({ k, x: (x + M) * S, y: (y + M) * S, w: w * S, h: h * S });
+      caja(x, y, w, h, marcar && manual(k) ? "#fff3c4" : "#fff");
+      texto(t, x + w / 2, y + h / 2 + .4, "#000", true, 7.6, w - 3);
+      g.strokeStyle = "#000"; g.lineWidth = .6; g.strokeRect(x, y, w, h);
+    };
+    caja(0, 0, W, TOP, "#000");
+    texto(REP_TIENDA, W / 2, 10, "#fff", true);
+    texto("VENTAS", X[1] / 2, 30, "#fff", true);
+    celda("ventas", X[1], 19, X[3] - X[1], TOP - 19, "$" + (+v.ventas || 0).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+    let y = TOP;
+    REP_SEC.forEach(s => {
+      const y0 = y;
+      if (s.lado) caja(X[2], y0, X[3] - X[2], s.lado * FILA, "#000");
+      s.r.forEach(([n, negro, k, , l]) => {
+        caja(0, y, X[1], FILA, negro ? "#000" : "#fff");
+        texto(n, 4, y + FILA / 2 + .4, negro ? "#fff" : "#000", false, 7.6, X[1] - 6);
+        if (!negro) linea(0, y + FILA, X[1], y + FILA);
+        celda(k, X[1], y, X[2] - X[1], FILA, String(v[k]));
+        if (l) {
+          caja(X[2], y, X[3] - X[2], FILA, "#000");
+          texto(l[0], (X[2] + X[3]) / 2, y + FILA / 2 + .4, "#fff", true, 7.6, X[3] - X[2] - 4);
+          celda(l[1], X[3], y, X[4] - X[3], FILA, String(v[l[1]]));
+        }
+        y += FILA;
+      });
+      linea(0, y, W, y, 1.6);
+    });
+    linea(0, 0, 0, H, 1.6); linea(W, 0, W, H, 1.6);
+    return { cv, zonas };
+  }
+  function repLib() {
+    if (window.PDFLib) return Promise.resolve(window.PDFLib);
+    return new Promise((ok, mal) => { const s = document.createElement("script"); s.src = "libs/pdf-lib.min.js"; s.onload = () => ok(window.PDFLib); s.onerror = mal; document.head.appendChild(s); });
+  }
+  async function repPdf(png, nombre) {   // una sola página larga con la misma imagen
+    const L = await repLib(), doc = await L.PDFDocument.create(), img = await doc.embedPng(await png.arrayBuffer());
+    const w = 486, h = w * img.height / img.width;
+    doc.addPage([w, h]).drawImage(img, { x: 0, y: 0, width: w, height: h });
+    return new File([await doc.save()], nombre, { type: "application/pdf" });
+  }
+  function abrirReporte() {
+    const { body } = capa("Reporte ventas", () => {});
+    let modo = "dia", fecha = new Date(), sum = {}, quien = [], aviso = "", archivo = null, pdf = null, zonas = [], turno = 0, version = 0;
+    fecha.setHours(0, 0, 0, 0);
+    const domingo = d => { const x = new Date(d); x.setDate(x.getDate() - x.getDay()); return x; };
+    const periodo = () => modo === "dia" ? repDia(fecha) : "sem_" + repDia(domingo(fecha));
+    const manKey = () => "ishop_reporte_" + periodo();
+    const corta = d => d.getDate() + "/" + (d.getMonth() + 1);
+    body.innerHTML = `<style>
+        .rp-seg{display:flex;gap:6px;margin-bottom:10px}.rp-seg button,.rp-nav button{border:0;border-radius:12px;padding:9px;font:inherit;font-weight:600;background:rgba(120,120,128,.16);color:inherit}
+        .rp-seg button{flex:1}.rp-seg .on{background:var(--accent,#0a84ff);color:#fff}
+        .rp-nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}.rp-nav button{width:42px}.rp-nav span{font-weight:650}
+        .rp-img{display:block;width:100%;max-width:430px;margin:0 auto;border-radius:8px;border:1px solid var(--border,#e5e5ea)}
+      </style>
+      <div class="rp-seg"><button type="button" data-m="dia">Día</button><button type="button" data-m="sem">Semana</button></div>
+      <div class="rp-nav"><button type="button" data-w="-1">‹</button><span></span><button type="button" data-w="1">›</button></div>
+      <div class="pr-bt" style="margin-bottom:8px"><button type="button" class="go" id="rpGo">Generar imagen</button><button type="button" class="go" id="rpPdf">Generar PDF</button></div>
+      <p class="ad-note" id="rpNota" style="margin:0 2px 10px"></p>
+      <img class="rp-img" alt="Reporte de ventas">`;
+    const img = body.querySelector("img"), go = body.querySelector("#rpGo"), goPdf = body.querySelector("#rpPdf"), nota = body.querySelector("#rpNota");
+    function pinta() {
+      let man = {}; try { man = JSON.parse(localStorage.getItem(manKey())) || {}; } catch (_) {}
+      const v = repValores(sum, man), manual = k => !/^iPhone /.test(k) && (v[k] === "" || (k === "ventas" && !v.ventas));   // los modelos de iPhone no se anotan: van juntos en el total
+      const vista = repDibuja(v, true, manual); zonas = vista.zonas; img.src = vista.cv.toDataURL("image/png");
+      archivo = pdf = null; go.disabled = goPdf.disabled = true; const t = ++version, nombre = "Ventas_" + periodo();
+      repDibuja(v, false, manual).cv.toBlob(async b => {
+        if (!b || t !== version) return;
+        archivo = new File([b], nombre + ".png", { type: "image/png" }); go.disabled = !!aviso;
+        try {
+          const f = await repPdf(b, nombre + ".pdf");
+          if (t === version) { pdf = f; goPdf.disabled = !!aviso; }
+        } catch (e) { console.warn("Sin PDF", e); }
+      }, "image/png");
+      nota.textContent = aviso || (quien.length ? "Suma de: " + quien.join(", ") + "." : "Nadie tiene ventas sincronizadas en este periodo.") + " Toca una casilla para escribirla o corregirla.";
+    }
+    async function carga() {
+      const t = ++turno, dom = domingo(fecha), fin = new Date(dom); fin.setDate(fin.getDate() + 6);
+      body.querySelectorAll(".rp-seg button").forEach(b => b.classList.toggle("on", b.dataset.m === modo));
+      body.querySelector(".rp-nav span").textContent = modo === "dia" ? fecha.toLocaleDateString("es-MX", { weekday: "short", day: "numeric", month: "short" }) : corta(dom) + " – " + corta(fin);
+      sum = {}; quien = []; aviso = "Cargando ventas…"; pinta();
+      let d = "timeout";
+      try { if (typeof window.ishopLimGet === "function") d = await conTiempo(window.ishopLimGet("puntos_" + repDia(dom)), 9000); } catch (_) {}
+      if (t !== turno) return;
+      aviso = d === "timeout" ? "No se pudieron leer las ventas. Revisa la conexión y vuelve a abrir el reporte." : "";
+      Object.values((d !== "timeout" && d) || {}).forEach(p => {
+        if (!p || !p.it) return;
+        let it = {}; try { it = JSON.parse(p.it); } catch (_) {}
+        let suyas = 0;
+        Object.entries(it).forEach(([id, dias]) => {
+          const n = modo === "dia" ? +dias[fecha.getDay()] || 0 : dias.reduce((a, b) => a + (+b || 0), 0);
+          sum[id] = (sum[id] || 0) + n; suyas += n;
+        });
+        if (suyas) quien.push(p.n || "?");
+      });
+      pinta();
+    }
+    body.querySelectorAll(".rp-seg button").forEach(b => b.addEventListener("click", () => { modo = b.dataset.m; carga(); }));
+    body.querySelectorAll(".rp-nav button").forEach(b => b.addEventListener("click", () => {
+      const x = new Date(fecha); x.setDate(x.getDate() + +b.dataset.w * (modo === "dia" ? 1 : 7));
+      if (x <= new Date()) { fecha = x; carga(); }
+    }));
+    img.addEventListener("click", e => {
+      if (aviso) return;
+      const r = img.getBoundingClientRect(), esc = img.naturalWidth / r.width, px = (e.clientX - r.left) * esc, py = (e.clientY - r.top) * esc;
+      const z = zonas.find(q => px >= q.x && px <= q.x + q.w && py >= q.y && py <= q.y + q.h);
+      if (!z) return;
+      let man = {}; try { man = JSON.parse(localStorage.getItem(manKey())) || {}; } catch (_) {}
+      const resp = prompt(z.k === "ventas" ? "Monto de ventas:" : "Cantidad (déjalo vacío para volver al automático):", man[z.k] !== undefined ? man[z.k] : "");
+      if (resp === null) return;
+      const limpio = resp.replace(/[$,\s]/g, "");
+      if (limpio === "") delete man[z.k]; else if (isFinite(+limpio)) man[z.k] = +limpio; else return;
+      try { localStorage.setItem(manKey(), JSON.stringify(man)); } catch (_) {}
+      turno++; pinta();
+    });
+    async function entrega(f) {
+      if (!f) return;
+      if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f] }); return; } catch (e) { if (e && e.name === "AbortError") return; } }
+      const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    }
+    go.addEventListener("click", () => entrega(archivo));
+    goPdf.addEventListener("click", () => entrega(pdf));
+    carga();
+  }
+
   /* --- Menú → Gerencia: tarjetas de lo que se administra --- */
   function abrirGerencia() {
     let ov = document.getElementById("prOv"); if (ov) ov.remove();
@@ -1137,6 +1307,7 @@
     ov.innerHTML = `<div class="top"><b>Gerencia</b><button type="button" class="x">Cerrar</button></div><div class="body"></div>`;
     const body = ov.querySelector(".body"), on = cfg().promoBan !== false, n = promosLeer().filter(p => p.on).length;
     body.appendChild(dsRow({ icon: IC.ger, jw: "amber", label: "Promociones de horas", sub: n + (n === 1 ? " equipo activo" : " equipos activos") + " · aviso " + (on ? "encendido" : "apagado"), onClick: () => abrirPromos("ger") }));
+    body.appendChild(dsRow({ icon: IC.ger, jw: "blue", label: "Reporte ventas", sub: "Imagen con las ventas del equipo", onClick: abrirReporte }));
     document.body.appendChild(ov);
     ov.querySelector(".x").addEventListener("click", () => ov.remove());
   }
