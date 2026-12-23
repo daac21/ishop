@@ -18,6 +18,19 @@
     ipad: { t: "iPad", ic: "▭", td: "iPad", etq: ["Modelo", "Almacenamiento"], g: "linear-gradient(125deg,#8e5bd0,#5e5ce6)",
       items: [EST, "2) ESTADO DE LA CAMARA", "3) " + PANT, BAT, "5) " + TECH, "6) RESTAURACIÓN DEL EQUIPO SIN APPLE ID", "7) EQUIPO CON APPLE ID DE TIENDA"] },
   };
+  /* Formatos de iPhone: se agregan sus puntos antes de "Equipo con Apple ID de tienda", que siempre queda al final. */
+  const FORMATOS = {
+    trade: { n: "Trade In", titulo: "", extra: ["COPIA INE DE CLIENTE"] },
+    switch: { n: "Switch Up", titulo: "Envío y recepción switch up", extra: ["FORMATO CÓDIGOS SWITCH UP\n(CESIÓN DE DERECHOS)", "COPIA INE Y TICKET DE RENOVACIÓN"] },
+    cancel: { n: "Cancelación For Life", titulo: "Envío y recepción cancelación For Life", extra: ["COPIA INE Y TICKET DE CANCELACIÓN"] },
+    fltrade: { n: "For Life comprado por Trade In", titulo: "Envío y recepción For Life comprado por Trade in", extra: ["COPIA INE Y TICKET DE DEVOLUCIÓN", "FORMATO VALOR RESIDUAL\nENTREGADO AL CLIENTE"] },
+  };
+  const formatoDe = (tipo, D) => tipo === "iphone" ? FORMATOS[D.formato] || FORMATOS.trade : null;
+  function puntos(tipo, D) {
+    const f = formatoDe(tipo, D), base = TIPOS[tipo].items;
+    if (!f) return base;
+    return base.slice(0, -1).concat(f.extra, base.slice(-1)).map((t, i) => (i + 1) + ") " + t.replace(/^\d+\) /, ""));
+  }
   const ORDEN = ["iphone", "mac", "watch", "ipad"];
   const MESES = ["ENE", "FEB", "MAR", "ABR", "MAY", "JUN", "JUL", "AGO", "SEP", "OCT", "NOV", "DIC"];
 
@@ -52,7 +65,7 @@
   }
 
   /* ---------- estado (un borrador por tipo) ---------- */
-  const vacio = () => ({ otro: 0, lv: [], eq: "", serie: "", imei1: "", imei2: "", nombre: "", cel: "", rfc: "", bat: "", gerente: "", asesor: "", asEd: 0, firma: "" });
+  const vacio = () => ({ otro: 0, lv: [], eq: "", serie: "", imei1: "", imei2: "", nombre: "", cel: "", rfc: "", correo: "", formato: "trade", bat: "", gerente: "", asesor: "", asEd: 0, firma: "" });
   const leer = t => { const D = Object.assign(vacio(), (jget(KEY, {}) || {})[t] || {}); if (!D.asEd) D.asesor = miNombre(); return D; };
   const guardar = (t, D) => { const a = jget(KEY, {}) || {}; a[t] = D; jset(KEY, a); };
 
@@ -128,10 +141,11 @@
 
     w.innerHTML = `<h2>Checklist ${esc(T.t)}</h2><p class="ck-s">Recompra Trade In. Se genera en hoja carta.</p>
       <div class="ck-ban"><span>FECHA: ${fechaHoy()}</span><span>TIENDA: ${TIENDA}</span></div>
+      ${tipo === "iphone" ? `<div class="ck-c"><b class="ck-t">Formato a llenar</b><select data-f="formato">${Object.keys(FORMATOS).map(k => `<option value="${k}"${k === D.formato ? " selected" : ""}>${FORMATOS[k].n}</option>`).join("")}</select></div>` : ""}
       <div class="ck-c"><b class="ck-t">Condición de la batería</b><label class="ck-f">Porcentaje</label><input data-f="bat" inputmode="numeric" maxlength="3" value="${esc(D.bat)}" placeholder="Ej. 91"><p class="ck-nt">Sale en la fila 4 del checklist (mínimo 85%).</p></div>
       <div class="ck-c"><b class="ck-t">Equipo</b><div id="ckEq"></div></div>
       <div class="ck-c"><b class="ck-t">Identificación</b>${scanRow("serie", "Número de serie", "Escribe o lee con la cámara")}${T.imei ? scanRow("imei1", "Número IMEI 1", "15 dígitos") + scanRow("imei2", "Número IMEI 2", "15 dígitos (si aplica)") : ""}</div>
-      <div class="ck-c"><b class="ck-t">Cliente</b><label class="ck-f">Nombre del cliente</label><input data-f="nombre" value="${esc(D.nombre)}" placeholder="Nombre completo"><div class="ck-r"><div><label class="ck-f">Número cel</label><input data-f="cel" type="tel" inputmode="tel" value="${esc(D.cel)}" placeholder="10 dígitos"></div><div><label class="ck-f">RFC</label><input data-f="rfc" value="${esc(D.rfc)}" placeholder="RFC" autocapitalize="characters" autocomplete="off"></div></div></div>
+      <div class="ck-c"><b class="ck-t">Cliente</b><label class="ck-f">Nombre del cliente</label><input data-f="nombre" value="${esc(D.nombre)}" placeholder="Nombre completo"><div class="ck-r"><div><label class="ck-f">Número cel</label><input data-f="cel" type="tel" inputmode="tel" value="${esc(D.cel)}" placeholder="10 dígitos"></div><div><label class="ck-f">RFC</label><input data-f="rfc" value="${esc(D.rfc)}" placeholder="RFC" autocapitalize="characters" autocomplete="off"></div></div><label class="ck-f">Correo electrónico</label><input data-f="correo" type="email" inputmode="email" value="${esc(D.correo)}" placeholder="correo@ejemplo.com" autocapitalize="none" autocomplete="off" spellcheck="false"></div>
       <div class="ck-c"><b class="ck-t">Firmas (opcional)</b><label class="ck-f">Gerente</label><div id="ckGer"></div><label class="ck-f">Asesor</label><input data-f="asesor" value="${esc(D.asesor)}" placeholder="Tu nombre">
         <label class="ck-f">Firma del asesor</label><canvas class="ck-sig" id="ckSig"></canvas><button type="button" class="ck-lnk" data-a="borrarfirma">Borrar firma</button></div>
       <button type="button" class="ck-go" data-a="pdf">Generar PDF</button><button type="button" class="ck-go s" data-a="limpiar">Limpiar formulario</button>
@@ -169,6 +183,7 @@
       if (lvEl) { const i = +lvEl.dataset.lv; if (lvEl.value === "__otro") { D.otro = 1; D.eq = equipoTxt(); } else { D.lv = D.lv.slice(0, i); if (lvEl.value) D.lv[i] = lvEl.value; } pintaEquipo(); sv(); return; }
       const el = e.target.closest("select[data-f]"); if (!el) return; const f = el.dataset.f;
       if (f === "gerente") D.gerente = el.value;
+      if (f === "formato") D.formato = el.value;
       sv();
     });
     w.addEventListener("click", e => {
@@ -190,7 +205,7 @@
       try {
         const D2 = Object.assign({}, D, { equipo: equipoTxt() });
         const cvp = await dibujar(tipo, D2), blob = await hacerPdf(cvp);
-        const nom = "Checklist-" + T.t + "-" + (String(D.nombre || "cliente").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30) || "cliente") + "-" + new Date().toISOString().slice(0, 10) + ".pdf";
+        const fm = formatoDe(tipo, D), nom = "Checklist-" + T.t + (fm ? "-" + fm.n.replace(/ /g, "-").normalize("NFD").replace(/[\u0300-\u036f]/g, "") : "") + "-" + (String(D.nombre || "cliente").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30) || "cliente") + "-" + new Date().toISOString().slice(0, 10) + ".pdf";
         vista(cvp, blob, nom);
       } catch (err) { alert("No se pudo generar el PDF: " + (err && err.message || err)); }
       btn.disabled = false; btn.textContent = t0;
@@ -361,7 +376,7 @@
   function seccionIne(cont, nombre) {
     const lados = [null, null], nom = ["frente", "reverso"], s = document.createElement("div");
     let blob = null;
-    s.innerHTML = `<p style="color:#fff;font-weight:800;margin:22px 0 4px;text-align:center">INE del cliente (hoja aparte)</p>` +
+    s.innerHTML = `<p style="color:var(--text);font-weight:800;margin:22px 0 4px;text-align:center">INE del cliente (hoja aparte)</p>` +
       nom.map((n, i) => `<label class="ck-go s" style="display:block;text-align:center;box-sizing:border-box"><span>📷 Foto ${n}</span><input type="file" accept="image/*" capture="environment" data-i="${i}" hidden></label>`).join("") +
       `<div data-prev style="display:flex;gap:8px;margin:10px 0"></div><button type="button" class="ck-go" data-ine hidden>Imprimir / guardar hoja INE</button>`;
     cont.appendChild(s);
@@ -422,11 +437,11 @@
     /* alturas */
     const filas = [];
     filas.push({ k: "title", h: 112 }, { k: "head1", h: RH }, { k: "head2", h: RH });
-    T.items.forEach((t, i) => filas.push({ k: "item", h: t.includes("\n") ? RH + 34 : RH, t, i }));
+    puntos(tipo, D).forEach((t, i) => filas.push({ k: "item", h: t.includes("\n") ? RH + 34 : RH, t, i }));
     filas.push({ k: "gris", h: RH });
     const campos = [["EQUIPO:", D.equipo], ["NUMERO SERIE :", D.serie]];
     if (T.imei) campos.push(["NUMERO IMEI 1 :", D.imei1], ["NUMERO IMEI 2 :", D.imei2]);
-    campos.push(["NOMBRE DEL CLIENTE :", D.nombre], ["NUMERO CEL :", D.cel], ["RFC :", D.rfc]);
+    campos.push(["NOMBRE DEL CLIENTE :", D.nombre], ["NUMERO CEL :", D.cel], ["RFC :", D.rfc], ["CORREO :", D.correo]);
     campos.forEach(f => filas.push({ k: "campo", h: RH, f }));
     filas.push({ k: "gris", h: RH }, { k: "firma", h: 96, f: ["GERENTE :", D.gerente] }, { k: "firma", h: 96, f: ["ASESOR :", D.asesor], sig: true });
     const total = filas.reduce((a, f) => a + f.h, 0), top = Math.max(60, Math.round((H - total) / 2 - 20));
@@ -435,7 +450,7 @@
     const tx = (s, x, yy, w, o) => { o = o || {}; c.fillStyle = o.color || "#000"; ajusta(c, s, w - 22, o.px || 27, o.peso == null ? "bold" : o.peso); c.textAlign = o.al || "left"; const px = o.al === "center" ? x + w / 2 : x + 12; c.fillText(s, px, yy); c.textAlign = "left"; };
     filas.forEach((f, idx) => {
       const mid = y + f.h / 2;
-      if (f.k === "title") { cel(X, y, TW, f.h, "#fff", "#a8a8a8"); c.fillStyle = "#000"; c.font = "bold 44px " + FONT; c.textAlign = "center"; c.fillText("Check List - Recompra Trade In - " + T.t, X + TW / 2, mid); c.textAlign = "left"; }
+      if (f.k === "title") { cel(X, y, TW, f.h, "#fff", "#a8a8a8"); c.fillStyle = "#000"; c.font = "bold 44px " + FONT; c.textAlign = "center"; const fm = formatoDe(tipo, D), tit = fm && fm.titulo || "Check List - Recompra Trade In - " + T.t; ajusta(c, tit, TW - 40, 44, "bold"); c.fillText(tit, X + TW / 2, mid); c.textAlign = "left"; }
       else if (f.k === "head1") { cel(X, y, C1, f.h, "#000", "#000"); cel(xs[1], y, C2 + C3, f.h, "#000", "#000"); tx("FECHA: " + fechaHoy(), X, mid, C1, { color: "#fff", px: 28 }); tx("TIENDA : " + TIENDA, xs[1], mid, C2 + C3, { color: "#fff", px: 28 }); }
       else if (f.k === "head2") { cel(xs[0], y, C1, f.h, "#000", "#000"); cel(xs[1], y, C2, f.h, "#000", "#000"); cel(xs[2], y, C3, f.h, "#000", "#000"); tx("STATUS", xs[0], mid, C1, { color: "#fff", px: 28 }); tx("PUNTOS A CONFIRMAR", xs[1], mid, C2, { color: "#fff", px: 28 }); tx("OBSERVACIONES", xs[2], mid, C3, { color: "#fff", px: 25, al: "center" }); }
       else if (f.k === "item") {
@@ -449,7 +464,7 @@
       else if (f.k === "campo" || f.k === "firma") {
         cel(xs[0], y, C1, f.h); cel(xs[1], y, C2, f.h); cel(xs[2], y, C3, f.h);
         tx(f.f[0], xs[0], f.k === "firma" ? y + 26 : mid, C1, { px: 27 });
-        if (f.f[1]) tx(String(f.f[1]).toUpperCase(), xs[1], f.k === "firma" ? y + 26 : mid, C2, { px: 27, peso: "600", color: "#0a2a66" });
+        if (f.f[1]) tx(f.f[0] === "CORREO :" ? String(f.f[1]) : String(f.f[1]).toUpperCase(), xs[1], f.k === "firma" ? y + 26 : mid, C2, { px: 27, peso: "600", color: "#0a2a66" });
         if (f.sig && firma) { const s = Math.min((C3 - 24) / firma.width, (f.h - 14) / firma.height); c.drawImage(firma, xs[2] + (C3 - firma.width * s) / 2, y + (f.h - firma.height * s) / 2, firma.width * s, firma.height * s); }
       }
       y += f.h;
