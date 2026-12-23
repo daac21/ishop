@@ -418,7 +418,7 @@
   async function hacerPdf(cv) {
     const L = await docsLoadPdfLib(), doc = await L.PDFDocument.create();
     const bytes = await new Promise((ok, bad) => cv.toBlob(b => b ? b.arrayBuffer().then(ok, bad) : bad(new Error("sin imagen")), "image/jpeg", .93));
-    const img = await doc.embedJpg(bytes), pg = doc.addPage([612, 792]); pg.drawImage(img, { x: 0, y: 0, width: 612, height: 792 });
+    const img = await doc.embedJpg(bytes), pg = doc.addPage([612, 792]); const k = .92; pg.drawImage(img, { x: 612 * (1 - k) / 2, y: 792 * (1 - k) / 2, width: 612 * k, height: 792 * k }); // márgenes para que la impresora no corte
     return new Blob([await doc.save()], { type: "application/pdf" });
   }
 
@@ -444,7 +444,7 @@
     campos.push(["NOMBRE DEL CLIENTE :", D.nombre], ["NUMERO CEL :", D.cel], ["RFC :", D.rfc], ["CORREO :", D.correo]);
     campos.forEach(f => filas.push({ k: "campo", h: RH, f }));
     filas.push({ k: "gris", h: RH }, { k: "firma", h: 96, f: ["GERENTE :", D.gerente] }, { k: "firma", h: 96, f: ["ASESOR :", D.asesor], sig: true });
-    const total = filas.reduce((a, f) => a + f.h, 0), top = Math.max(60, Math.round((H - total) / 2 - 20));
+    const total = filas.reduce((a, f) => a + f.h, 0), top = Math.max(20, Math.round((H - total) / 2));
     let y = top;
     const cel = (x, yy, w, h, fill, stroke) => { if (fill) { c.fillStyle = fill; c.fillRect(x, yy, w, h); } c.strokeStyle = stroke || LN; c.lineWidth = 1.4; c.strokeRect(x + .7, yy + .7, w - 1.4, h - 1.4); };
     const tx = (s, x, yy, w, o) => { o = o || {}; c.fillStyle = o.color || "#000"; ajusta(c, s, w - 22, o.px || 27, o.peso == null ? "bold" : o.peso); c.textAlign = o.al || "left"; const px = o.al === "center" ? x + w / 2 : x + 12; c.fillText(s, px, yy); c.textAlign = "left"; };
