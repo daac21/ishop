@@ -165,6 +165,27 @@
       <p class="ck-nt">Se guarda solo en este teléfono mientras lo llenas.</p>`;
     pintaEquipo(); pintaGer();
 
+    /* botoncito de copiar dentro de cada dato de identificación y cliente */
+    const icoCopiar = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg>`;
+    ["serie", "imei1", "imei2", "nombre", "cel", "rfc", "correo"].forEach(k => {
+      const inp = w.querySelector(`input[data-f="${k}"]`); if (!inp) return;
+      const caja = document.createElement("div"); caja.style.cssText = "position:relative;flex:1;min-width:0";
+      inp.before(caja); caja.appendChild(inp); inp.style.paddingRight = "40px"; inp.style.width = "100%"; inp.style.boxSizing = "border-box";
+      const bt = document.createElement("button"); bt.type = "button"; bt.innerHTML = icoCopiar; bt.setAttribute("aria-label", "Copiar");
+      bt.style.cssText = "position:absolute;right:2px;top:50%;transform:translateY(-50%);width:36px;height:36px;border:0;background:none;padding:0;display:flex;align-items:center;justify-content:center;color:var(--text-secondary)";
+      caja.appendChild(bt);
+      let t = 0;
+      bt.addEventListener("click", async () => {
+        const v = inp.value.trim(); if (!v) return;
+        let ok = false;
+        try { await navigator.clipboard.writeText(v); ok = true; }
+        catch (_) { const x = document.createElement("textarea"); x.value = v; x.readOnly = true; x.style.cssText = "position:fixed;opacity:0"; document.body.appendChild(x); x.select(); x.setSelectionRange(0, v.length); ok = document.execCommand("copy"); x.remove(); }
+        if (!ok) return;
+        bt.textContent = "✓"; bt.style.color = "#34c759"; clearTimeout(t);
+        t = setTimeout(() => { bt.innerHTML = icoCopiar; bt.style.color = "var(--text-secondary)"; }, 1200);
+      });
+    });
+
     /* firma */
     const cv = w.querySelector("#ckSig"), cvC = w.querySelector("#ckSigC");
     function initFirma(cv = w.querySelector("#ckSig"), kf = "firma") {
