@@ -145,7 +145,7 @@ html:not([data-mode="dark"]) #posNieve i{ background:#c9a24a; opacity:.45; }
     return null;
   }
   function banner(w, on) {
-    const ya = w.querySelector(".pos-banner");
+    const ya = w.querySelector(".pos-banner:not(.xmas)");
     if (!on) { if (ya) ya.remove(); return; }
     if (ya) return;
     const t = textoBanner(); if (!t) return;
@@ -170,20 +170,43 @@ html:not([data-mode="dark"]) #posNieve i{ background:#c9a24a; opacity:.45; }
     d.appendChild(t); w.insertBefore(d, w.firstChild);
   }
 
+  /* ---------- Nochebuena y Navidad (24 y 25 de diciembre de 2026) ---------- */
+  const diaX = () => { const n = new Date(); return enDic() && (n.getDate() === 24 || n.getDate() === 25) ? n.getDate() : 0; };
+  const xmasOn = () => !!diaX() && leeCfg().xmas !== false;
+  const SANTA = ["Santa revisó tu récord… y pidió hablar con gerencia 👀", "Estás en la lista buena. Por poquito 😇", "Te toca regalo: un cliente que sí trae su INE 🪪", "Santa dice que el aguinaldo no se estira 💸", "Deseo concedido: cero filas… en tus sueños ✨", "Gracias por aguantar diciembre. Te mereces doble ponche ❤️"];
+  function santa() {
+    if (document.getElementById("posPin")) return;
+    const ov = document.createElement("div"); ov.id = "posPin";
+    ov.innerHTML = `<button class="x" type="button" aria-label="Cerrar">✕</button><div class="pi">🎅</div><p>Jo, jo… ¿te portaste bien?</p><small>Toca a Santa</small>`;
+    document.body.appendChild(ov);
+    const pi = ov.querySelector(".pi"), p = ov.querySelector("p"); let n = Math.floor(Math.random() * SANTA.length);
+    ov.querySelector(".x").addEventListener("click", () => ov.remove());
+    pi.addEventListener("click", () => { pi.classList.remove("hit"); void pi.offsetWidth; pi.classList.add("hit"); p.textContent = SANTA[n++ % SANTA.length]; });
+  }
+  function cintaX(w, on) {
+    const ya = w.querySelector(".xmas");
+    if (!on) { if (ya) ya.remove(); return; }
+    if (ya) return;
+    const b = document.createElement("button"); b.type = "button"; b.className = "pos-banner xmas";
+    b.innerHTML = `<span class="pp">🎄</span><span><b>${diaX() === 24 ? "¡Hoy es Nochebuena!" : "¡Feliz Navidad!"}</b><small>${diaX() === 24 ? "Mañana hay recalentado. Toca y pregúntale a Santa" : "Modo recalentado activado. Toca y pregúntale a Santa"}</small></span>`;
+    b.addEventListener("click", santa);
+    w.insertBefore(b, w.firstChild);
+  }
+
   /* ---------- Arranque ---------- */
   let ocupado = false;
   function revisa() {
     if (ocupado) return; ocupado = true;
     try {
-      const pos = posadaOn(), lu = lucesOn(), ni = nieveOn(), led = ledOn();
-      estilo(pos || lu || ni || led);
+      const pos = posadaOn(), lu = lucesOn(), ni = nieveOn(), led = ledOn(), xm = xmasOn();
+      estilo(pos || lu || ni || led || xm);
       document.documentElement.classList.toggle("posada", pos);
       luces(lu); nieve(ni);
       const sc = document.getElementById("screens");
       if (sc) {
         if (pos) pintaIconos(sc);
         const w = sc.querySelector(".home-wrap");
-        if (w) { banner(w, pos); letrero(w, led); }   // el letrero queda arriba de la cinta
+        if (w) { banner(w, pos); cintaX(w, xm); letrero(w, led); }   // el letrero queda arriba de la cinta
       }
     } finally { ocupado = false; }
   }

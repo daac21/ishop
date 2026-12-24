@@ -153,7 +153,7 @@
     w.innerHTML = `<h2>Checklist ${esc(T.t)}</h2><p class="ck-s">Recompra Trade In. Se genera en hoja carta.</p>
       <div class="ck-ban"><span>FECHA: ${fechaHoy()}</span><span>TIENDA: ${TIENDA}</span></div>
       <div class="ck-fms">${formatosDe(tipo).map(k => `<button type="button" data-fm="${k}" class="${k === fmSel ? "on" : ""}">${FORMATOS[k].n}</button>`).join("")}</div>
-      ${hayReg ? `<p class="ck-aviso">✅ Al generar el PDF también se llena la hoja en Registros.</p>` : ""}
+      ${hayReg ? `<p class="ck-aviso">✅ Al tocar Siguiente también se llena la hoja en Registros.</p>` : ""}
       <div class="ck-c"><b class="ck-t">Condición de la batería</b><label class="ck-f">Porcentaje</label><input data-f="bat" inputmode="numeric" maxlength="3" value="${esc(D.bat)}" placeholder="Ej. 91"><p class="ck-nt">Sale en la fila 4 del checklist (mínimo 85%).</p></div>
       <div class="ck-c"><b class="ck-t">Equipo</b><div id="ckEq"></div></div>
       <div class="ck-c"><b class="ck-t">Identificación</b>${scanRow("serie", "Número de serie", "Escribe o lee con la cámara")}${T.imei ? scanRow("imei1", "Número IMEI 1", "15 dígitos") + scanRow("imei2", "Número IMEI 2", "15 dígitos (si aplica)") : ""}</div>
@@ -161,7 +161,7 @@
       <div class="ck-c"><b class="ck-t">Firmas</b><label class="ck-f">Gerente</label><div id="ckGer"></div><label class="ck-f">Asesor</label><input data-f="asesor" value="${esc(D.asesor)}" placeholder="Tu nombre">
         <label class="ck-f">Firma del asesor</label><canvas class="ck-sig" id="ckSig"></canvas><button type="button" class="ck-lnk" data-a="borrarfirma">Borrar firma</button></div>
       ${hayReg ? `<div class="ck-c"><b class="ck-t">Datos para Registros</b><label class="ck-f">Fecha de compra</label><input data-f="fcompra" type="date" value="${esc(D.fcompra)}"><label class="ck-f">Firma del cliente</label><canvas class="ck-sig" id="ckSigC"></canvas><button type="button" class="ck-lnk" data-a="borrarcli">Borrar firma</button></div>` : ""}
-      <button type="button" class="ck-go" data-a="pdf">Generar PDF</button><button type="button" class="ck-go s" data-a="limpiar">Limpiar formulario</button>
+      <button type="button" class="ck-go" data-a="pdf">Siguiente</button><button type="button" class="ck-go s" data-a="limpiar">Limpiar formulario</button>
       <p class="ck-nt">Se guarda solo en este teléfono mientras lo llenas.</p>`;
     pintaEquipo(); pintaGer();
 
@@ -236,7 +236,7 @@
           catch (er) { alert("El checklist sí se generó, pero la hoja de Registros no: " + (er && er.message || er)); }
         }
         const fm = formatoDe(tipo, D), nom = "Checklist-" + T.t + (fm ? "-" + fm.n.replace(/ /g, "-").normalize("NFD").replace(/[\u0300-\u036f]/g, "") : "") + "-" + (String(D.nombre || "cliente").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30) || "cliente") + "-" + new Date().toISOString().slice(0, 10) + ".pdf";
-        vista(cvp, blob, nom, reg);
+        pasoIne(cvp, blob, nom, reg);
       } catch (err) { alert("No se pudo generar el PDF: " + (err && err.message || err)); }
       btn.disabled = false; btn.textContent = t0;
     }
@@ -408,37 +408,38 @@
     }
     return new Blob([await doc.save()], { type: "application/pdf" });
   }
-  function seccionIne(cont, nombre, previo) {
-    const lados = [null, null], nom = ["frente", "reverso"], s = document.createElement("div");
-    let blob = null;
-    s.innerHTML = `<p style="color:var(--text);font-weight:800;margin:22px 0 4px;text-align:center">INE del cliente (hoja aparte)</p>` +
+  function pasoIne(pag, blob, nombre, reg) {
+    const lados = [null, null], nom = ["frente", "reverso"], ov = document.createElement("div"); ov.className = "ck-ov";
+    ov.innerHTML = `<div class="top"><b>INE del cliente</b><button type="button" data-x>Regresar</button></div><div class="bd"><p style="font-weight:800;text-align:center;font-size:18px">Toma foto de la INE para imprimir</p>` +
       nom.map((n, i) => `<label class="ck-go s" style="display:block;text-align:center;box-sizing:border-box"><span>📷 Foto ${n}</span><input type="file" accept="image/*" capture="environment" data-i="${i}" hidden></label>`).join("") +
-      `<div data-prev style="display:flex;gap:8px;margin:10px 0"></div><button type="button" class="ck-go" data-ine hidden>Imprimir / guardar hoja INE</button>`;
-    cont.appendChild(s);
-    const bt = s.querySelector("[data-ine]"), archivo = nombre.replace(/^Checklist/, "INE");
-    s.addEventListener("change", e => {
+      `<button type="button" class="ck-go s" data-om>Omitir</button></div>`;
+    document.body.appendChild(ov);
+    ov.addEventListener("click", e => {
+      if (e.target.closest("[data-x]")) ov.remove();
+      else if (e.target.closest("[data-om]")) { ov.remove(); vista(pag, blob, nombre, reg, null); }
+    });
+    ov.addEventListener("change", e => {
       const inp = e.target.closest("[data-i]"); if (!inp || !inp.files[0]) return;
       const i = +inp.dataset.i, f = inp.files[0]; inp.value = "";
       recortar(f, "INE " + nom[i], async cv => {
-        lados[i] = cv; blob = null; bt.hidden = true;
-        inp.parentNode.querySelector("span").textContent = "✅ Repetir " + nom[i];
-        const prev = s.querySelector("[data-prev]"); prev.innerHTML = "";
-        lados.forEach(l => { if (!l) return; l.style.cssText = "width:calc(50% - 4px);height:auto;border-radius:8px"; prev.appendChild(l); });
-        if (lados[0] && lados[1]) { try { blob = await pdfIne(lados); if (previo) { blob = await unirPdf([previo, blob]); bt.textContent = "Imprimir todo (checklist, registro e INE)"; } bt.hidden = false; } catch (er) { alert("No se pudo crear la hoja: " + er.message); } }
+        lados[i] = cv; inp.parentNode.querySelector("span").textContent = "✅ Repetir " + nom[i];
+        if (!lados[0] || !lados[1]) return;
+        try { const todo = await unirPdf([blob, await pdfIne(lados)]); ov.remove(); vista(pag, todo, nombre, reg, hojaIne(lados)); }
+        catch (er) { alert("No se pudo crear la hoja: " + er.message); }
       });
     });
-    bt.addEventListener("click", async () => {
-      const f = new File([blob], archivo, { type: "application/pdf" });
-      try { if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: archivo }); return; } } catch (er) { if (er && er.name === "AbortError") return; }
-      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = archivo; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 20000);
-    });
   }
-  function vista(pag, blob, nombre, reg) {
+  function hojaIne(lados) { // imagen de la hoja carta, solo para la vista previa (mismas medidas que pdfIne)
+    const cv = document.createElement("canvas"), c = cv.getContext("2d"); cv.width = 1224; cv.height = 1584; c.scale(2, 2);
+    c.fillStyle = "#fff"; c.fillRect(0, 0, 612, 792);
+    lados.forEach((l, i) => c.drawImage(l, (612 - 242.6 * 2 - 24) / 2 + i * (242.6 + 24), 72, 242.6, 153));
+    return cv.toDataURL("image/jpeg", .9);
+  }
+  function vista(pag, blob, nombre, reg, ine) {
     const ov = document.createElement("div"); ov.className = "ck-ov";
-    ov.innerHTML = `<div class="top"><b>Vista previa</b><button type="button" data-x>Cerrar</button></div><div class="bd"><img alt="Checklist"><button type="button" class="ck-go" data-sh>Compartir / guardar PDF</button><button type="button" class="ck-go s" data-dl>Descargar PDF</button></div>`;
+    ov.innerHTML = `<div class="top"><b>Vista previa</b><button type="button" data-x>Cerrar</button></div><div class="bd"><img alt="Checklist">${ine ? `<img alt="INE" src="${ine}">` : ""}<button type="button" class="ck-go" data-sh>Imprimir / guardar</button><button type="button" class="ck-go s" data-dl>Descargar PDF</button></div>`;
     document.body.appendChild(ov);
-    if (reg) ov.querySelector(".bd").insertAdjacentHTML("afterbegin", `<p class="ck-aviso">✅ Incluye la hoja de Registros (Trade In · Cancelación For Life). También quedó en Registros guardados.</p>`);
-    seccionIne(ov.querySelector(".bd"), nombre, reg ? blob : null);
+    if (reg) ov.querySelector(".bd").insertAdjacentHTML("afterbegin", `<p class="ck-aviso">✅ El PDF incluye la hoja de Registros. También quedó en Registros guardados.</p>`);
     pag.toBlob(b => { const im = ov.querySelector("img"); if (im && b) { const u = URL.createObjectURL(b); im.src = u; im.onload = () => URL.revokeObjectURL(u); } }, "image/jpeg", .85);
     const bajar = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 20000); };
     ov.addEventListener("click", async e => {

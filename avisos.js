@@ -329,7 +329,7 @@
   window.buildAdminTemas = () => {
     const wrap = document.createElement("div"); wrap.className = "ad-page";
     wrap.innerHTML = `<div class="ad-hero"><h2>Temas</h2><p>Se aplica a todos los teléfonos. Cada uno es independiente.</p></div>`;
-    [["Posada navideña 🪅", "Colores, íconos de comida y cinta con piñata", "nav"], ["Foquitos", "Guirnalda de luces arriba", "luces"], ["Nieve", "Puntitos dorados cayendo", "nieve"]].forEach(([t, s, k]) => {
+    [["Nochebuena y Navidad 🎄", "Santa te revisa la lista (24 y 25)", "xmas"], ["Posada navideña 🪅", "Colores, íconos de comida y cinta con piñata", "nav"], ["Foquitos", "Guirnalda de luces arriba", "luces"], ["Nieve", "Puntitos dorados cayendo", "nieve"]].forEach(([t, s, k]) => {
       const r = document.createElement("div"); r.className = "tg"; r.style.marginBottom = "10px";
       r.innerHTML = `<span class="t"><b>${t}</b><small>${s}</small></span><label class="sw"><input type="checkbox"><i></i></label>`;
       const c = r.querySelector("input"); c.checked = cfg()[k] !== false; c.addEventListener("change", () => cfgSet({ [k]: c.checked })); wrap.appendChild(r);
